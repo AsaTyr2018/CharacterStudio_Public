@@ -201,7 +201,7 @@ def main() -> int:
     if not isinstance(models, list):
         raise BootstrapError("Manifest field 'models' must be a list.")
 
-    comfy_root = pathlib.Path(args.comfy_root or manifest.get("defaultComfyRoot") or "/ai/comfy/ComfyUI").expanduser()
+    comfy_root = pathlib.Path(args.comfy_root or manifest.get("defaultComfyRoot") or "/opt/comfyui/ComfyUI").expanduser()
     hf_token, generic_token = token_from_env_or_file(args)
     selected = list(iter_selected_models(models, args.workload, args.required_only))
     if not selected:

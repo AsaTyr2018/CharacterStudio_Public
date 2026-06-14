@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "Character Studio ComfyUI model bootstrap manifest. Copy this file to models.local.json and fill source.url or source.repo/source.filename for the models you are licensed to download.",
-  "defaultComfyRoot": "/ai/comfy/ComfyUI",
+  "defaultComfyRoot": "/opt/comfyui/ComfyUI",
   "models": [
     {
       "id": "qwen-rapid-aio-nsfw-v23",

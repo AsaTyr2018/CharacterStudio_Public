@@ -19,7 +19,7 @@ cp deploy/comfy-models/models.example.json deploy/comfy-models/models.local.json
 # Fill source.url or source.repo/source.filename for licensed model sources.
 ./scripts/bootstrap-comfy-models.py \
   --manifest deploy/comfy-models/models.local.json \
-  --comfy-root /ai/comfy/ComfyUI
+  --comfy-root /opt/comfyui/ComfyUI
 ```
 
 Use `--dry-run` before the first download. Use `--workload i2i`, `--workload i2v`, `--workload audio`, or `--required-only` to provision a subset. Keep `models.local.json` and token files out of Git.

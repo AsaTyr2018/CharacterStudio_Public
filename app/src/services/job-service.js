@@ -1617,8 +1617,8 @@ async function copyFileFromRemote(remotePath, localPath) {
 }
 
 async function ensureRemotePostprocessAgent() {
-  const remoteRoot = String(appConfig.postprocessRemoteDir || "/tmp/mdso-postprocess").trim();
-  const localAgentPath = path.join(paths.tempDir, "mdso-postprocess-agent.sh");
+  const remoteRoot = String(appConfig.postprocessRemoteDir || "/tmp/character-studio-postprocess").trim();
+  const localAgentPath = path.join(paths.tempDir, "character-studio-postprocess-agent.sh");
   const agentBody = [
     "#!/bin/sh",
     "set -eu",
@@ -1644,7 +1644,7 @@ async function ensureRemotePostprocessAgent() {
   ].join("\n");
   await fs.writeFile(localAgentPath, agentBody, { mode: 0o755 });
   const remoteAgentDir = `${remoteRoot}/agent`;
-  const remoteAgentPath = `${remoteAgentDir}/mdso-postprocess-agent.sh`;
+  const remoteAgentPath = `${remoteAgentDir}/character-studio-postprocess-agent.sh`;
   try {
     await runRemotePostprocessCommand(`mkdir -p ${shellEscape(remoteAgentDir)}`);
     await copyFileToRemote(localAgentPath, `${remoteAgentPath}.tmp`);
@@ -2155,13 +2155,15 @@ async function enhanceI2VVideoWithComfyRemotely(jobId, inputPath, outputPath, op
     };
   }
 
-  const remoteRoot = String(appConfig.postprocessRemoteDir || "/tmp/mdso-postprocess").trim();
+  const remoteRoot = String(appConfig.postprocessRemoteDir || "/tmp/character-studio-postprocess").trim();
   const remoteJobDir = `${remoteRoot}/jobs/${jobId}`;
   const remoteInputPath = `${remoteJobDir}/input.mp4`;
   const remoteOutputPath = `${remoteJobDir}/enhanced.mp4`;
   const localScriptPath = path.join(paths.tempDir, `${jobId}-comfy-video-enhance.py`);
   const remoteScriptPath = `${remoteJobDir}/process.py`;
-  const prefix = `mdso-postprocess/${jobId}/enhanced`;
+  const prefix = `character-studio-postprocess/${jobId}/enhanced`;
+  const remoteComfyOutputDir = String(appConfig.comfyRemoteOutputDir || "/opt/comfyui/ComfyUI/output").trim();
+  const remoteComfyPython = String(appConfig.comfyRemotePython || "/opt/comfyui/ComfyUI/venv/bin/python").trim();
   const postScale = Math.max(
     0.25,
     Math.min(4, Math.max(targetWidth / Math.max(1, sourceWidth * 2), targetHeight / Math.max(1, sourceHeight * 2)))
@@ -2282,7 +2284,7 @@ async function enhanceI2VVideoWithComfyRemotely(jobId, inputPath, outputPath, op
     "fullpath = candidate.get('fullpath')",
     "if not fullpath:",
     "  subfolder = str(candidate.get('subfolder') or '').replace('\\\\', os.sep).replace('/', os.sep)",
-    "  fullpath = os.path.join('/ai/comfy/ComfyUI/output', subfolder, candidate['filename'])",
+    `  fullpath = os.path.join(${JSON.stringify(remoteComfyOutputDir)}, subfolder, candidate['filename'])`,
     "",
     "if not os.path.exists(fullpath):",
     "  raise RuntimeError(f'Expected enhanced video not found: {fullpath}')",
@@ -2306,7 +2308,7 @@ async function enhanceI2VVideoWithComfyRemotely(jobId, inputPath, outputPath, op
     await copyFileToRemote(localScriptPath, remoteScriptPath);
     const { stdout } = await execFileAsync("ssh", [
       ...sshArgs,
-      `/ai/comfy/ComfyUI/venv/bin/python ${shellEscape(remoteScriptPath)} ${shellEscape(remoteInputPath)} ${shellEscape(remoteOutputPath)} ${shellEscape(String(fps))} ${shellEscape(String(targetWidth))} ${shellEscape(String(targetHeight))} ${shellEscape(quality)}`,
+      `${shellEscape(remoteComfyPython)} ${shellEscape(remoteScriptPath)} ${shellEscape(remoteInputPath)} ${shellEscape(remoteOutputPath)} ${shellEscape(String(fps))} ${shellEscape(String(targetWidth))} ${shellEscape(String(targetHeight))} ${shellEscape(quality)}`,
     ]);
     await copyFileFromRemote(remoteOutputPath, outputPath);
     let parsed = null;
@@ -4431,7 +4433,7 @@ async function startI2VScenaryJobExecution(jobId) {
         crossfadeSeconds: bridgeClipMode ? 0 : Number(job.metadata?.crossfadeSeconds) || 0,
         interpolationTargetFps: Number(job.metadata?.interpolationTargetFps) || 0,
         interpolationExecution:
-          Number(job.metadata?.interpolationTargetFps) > 0 ? "aicore-remote-segments" : "disabled",
+          Number(job.metadata?.interpolationTargetFps) > 0 ? "remote-comfy-segments" : "disabled",
         bridgeClipMode,
         bridgeTrimSeconds,
         bridgeDurationSeconds,

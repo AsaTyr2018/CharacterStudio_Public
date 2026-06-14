@@ -74,7 +74,7 @@ cp deploy/comfy-models/models.example.json deploy/comfy-models/models.local.json
 # edit models.local.json with licensed URLs or Hugging Face repo/filename sources
 ./scripts/bootstrap-comfy-models.py \
   --manifest deploy/comfy-models/models.local.json \
-  --comfy-root /ai/comfy/ComfyUI
+  --comfy-root /opt/comfyui/ComfyUI
 ```
 
 See `deploy/comfy-models/README.md` for token handling, workload filters, checksums, and target-path details.

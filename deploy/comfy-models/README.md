@@ -46,7 +46,7 @@ Character Studio does not ship model weights. This directory provides a repeatab
    ```bash
    ./scripts/bootstrap-comfy-models.py \
      --manifest deploy/comfy-models/models.local.json \
-     --comfy-root /ai/comfy/ComfyUI
+     --comfy-root /opt/comfyui/ComfyUI
    ```
 
 ## Tokens

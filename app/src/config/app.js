@@ -311,13 +311,13 @@ module.exports = {
   strictPort: parseBooleanEnv(process.env.PORT_STRICT),
   databaseUrl: String(process.env.MDSO_DATABASE_URL || "").trim(),
   redisUrl: String(process.env.MDSO_REDIS_URL || "").trim(),
-  sessionCookieName: String(process.env.MDSO_SESSION_COOKIE_NAME || "mdso_session").trim(),
+  sessionCookieName: String(process.env.MDSO_SESSION_COOKIE_NAME || "character_studio_session").trim(),
   sessionTtlDays: parseNonNegativeIntegerEnv(process.env.MDSO_SESSION_TTL_DAYS, 7),
   bootstrapAdminUsername: String(
     process.env.MDSO_BOOTSTRAP_ADMIN_USERNAME || "admin"
   ).trim(),
   bootstrapAdminEmail: String(
-    process.env.MDSO_BOOTSTRAP_ADMIN_EMAIL || "admin@mdso.lenz.network"
+    process.env.MDSO_BOOTSTRAP_ADMIN_EMAIL || "admin@example.local"
   ).trim(),
   bootstrapAdminPassword: String(process.env.MDSO_BOOTSTRAP_ADMIN_PASSWORD || "").trim(),
   processRole: parseProcessRole(process.env.MDSO_PROCESS_ROLE),
@@ -374,7 +374,7 @@ module.exports = {
   loraSshKeyPath: readOptionalEnv("MDSO_LORA_SSH_KEY"),
   loraSshKnownHostsPath: readOptionalEnv("MDSO_LORA_SSH_KNOWN_HOSTS"),
   loraRemoteDir:
-    readOptionalEnv("MDSO_LORA_REMOTE_DIR") || "/ai/comfy/ComfyUI/models/loras/mdso",
+    readOptionalEnv("MDSO_LORA_REMOTE_DIR"),
   s3ArtifactsEnabled: parseBooleanEnv(process.env.MDSO_S3_ENABLED),
   s3Endpoint: readOptionalEnv("MDSO_S3_ENDPOINT"),
   s3Bucket: readOptionalEnv("MDSO_S3_BUCKET"),
@@ -385,7 +385,7 @@ module.exports = {
   s3KeyPrefix: readOptionalEnv("MDSO_S3_KEY_PREFIX"),
   workerInternalPort: Number(process.env.MDSO_WORKER_INTERNAL_PORT || 3004),
   workerInternalUrl:
-    readOptionalEnv("MDSO_WORKER_INTERNAL_URL") || "http://mdso-worker-internal:3004",
+    readOptionalEnv("MDSO_WORKER_INTERNAL_URL") || "http://character-studio-worker-internal:3004",
   internalApiToken: readOptionalEnv("MDSO_INTERNAL_API_TOKEN"),
   workerTaskTtlSeconds: parseNonNegativeIntegerEnv(process.env.MDSO_WORKER_TASK_TTL_SECONDS, 6 * 60 * 60),
   workerQueueLockTtlMs: parseNonNegativeIntegerEnv(process.env.MDSO_WORKER_QUEUE_LOCK_TTL_MS, 8000),
@@ -400,10 +400,14 @@ module.exports = {
   postprocessSshKnownHostsPath:
     readOptionalEnv("MDSO_POSTPROCESS_SSH_KNOWN_HOSTS") || readOptionalEnv("MDSO_LORA_SSH_KNOWN_HOSTS"),
   postprocessRemoteDir:
-    readOptionalEnv("MDSO_POSTPROCESS_REMOTE_DIR") || "/tmp/mdso-postprocess",
+    readOptionalEnv("MDSO_POSTPROCESS_REMOTE_DIR") || "/tmp/character-studio-postprocess",
+  comfyRemoteOutputDir:
+    readOptionalEnv("COMFYUI_REMOTE_OUTPUT_DIR") || "/opt/comfyui/ComfyUI/output",
+  comfyRemotePython:
+    readOptionalEnv("COMFYUI_REMOTE_PYTHON") || "/opt/comfyui/ComfyUI/venv/bin/python",
   reportButtonEnabled: parseBooleanEnvWithFallback(process.env.MDSO_REPORTS_ENABLED, false),
   reportApiBaseUrl:
-    readOptionalEnv("MDSO_REPORTS_API_BASE_URL") || "https://kanban.lenz-server.de/jsonrpc.php",
+    readOptionalEnv("MDSO_REPORTS_API_BASE_URL"),
   reportApiUsername: readOptionalEnv("MDSO_REPORTS_API_USERNAME"),
   reportApiPassword: readOptionalEnv("MDSO_REPORTS_API_PASSWORD"),
   reportApiToken: readOptionalEnv("MDSO_REPORTS_API_TOKEN"),
