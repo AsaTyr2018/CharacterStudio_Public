@@ -11,6 +11,7 @@ app/                    Node.js application
 app/Dockerfile          Production container build
 deploy/docker/          Docker Compose deployment
 deploy/kubernetes/      Kubernetes manifests and kustomize setup
+deploy/comfy-models/    ComfyUI model bootstrap manifest and instructions
 docs/                   Operations and setup documentation
 scripts/                Build/deploy helper scripts
 .env.example            Local Docker environment template
@@ -63,6 +64,20 @@ For a scripted rollout:
 ```
 
 Before using `ingress.example.yaml`, copy it to `ingress.yaml`, set the host/TLS issuer, and add it to `deploy/kubernetes/kustomization.yaml`.
+
+## ComfyUI Model Bootstrap
+
+The repository includes a dependency-free bootstrap helper for provisioning model files on ComfyUI hosts:
+
+```bash
+cp deploy/comfy-models/models.example.json deploy/comfy-models/models.local.json
+# edit models.local.json with licensed URLs or Hugging Face repo/filename sources
+./scripts/bootstrap-comfy-models.py \
+  --manifest deploy/comfy-models/models.local.json \
+  --comfy-root /ai/comfy/ComfyUI
+```
+
+See `deploy/comfy-models/README.md` for token handling, workload filters, checksums, and target-path details.
 
 ## Image Build
 

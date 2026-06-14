@@ -15,6 +15,9 @@ temp/
 .env
 .env.*
 !.env.example
+deploy/comfy-models/models.local.json
+HF-Token.txt
+*.token
 *.key
 *.pem
 *.crt
@@ -26,3 +29,7 @@ secrets/*.env
 .idea/
 .vscode/
 deploy/kubernetes/secret.yaml
+
+# Python helper cache
+__pycache__/
+*.py[cod]
