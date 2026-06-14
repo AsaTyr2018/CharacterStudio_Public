@@ -1,0 +1,284 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const adminOnlyGenerationBlocked = Boolean(generationBlockedForCurrentUser);
+  const canvasReservationActiveForCurrentUser = Boolean(canvasReservationBlocked);
+  const submitBlocked = maintenanceModeActive || adminOnlyGenerationBlocked || canvasReservationActiveForCurrentUser;
+  const submitBlockTitle = maintenanceModeActive
+    ? "Maintenance Mode active"
+    : adminOnlyGenerationBlocked
+      ? (generationBlockMessage || "Admin-only mode active")
+      : "Canvas session reserved by another user";
+  const resultDataUrl = resultSession?.inlineResult?.base64
+    ? `data:${resultSession.inlineResult.mimeType || "image/png"};base64,${resultSession.inlineResult.base64}`
+    : "";
+  const usesBaseUploadCenterSource = Boolean(basePrefillSource?.uploadCenterAssetId);
+  const usesReferenceUploadCenterSource = Boolean(referencePrefillSource?.uploadCenterAssetId);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="fusion-layout">
+    <article class="form-panel compact-form-panel fusion-form-panel">
+      <form action="/fusion" method="post" enctype="multipart/form-data" class="stack-form modern-form" id="fusion-form">
+        <% if (usesBaseUploadCenterSource) { %>
+          <input type="hidden" name="baseUploadCenterAssetId" value="<%= basePrefillSource.uploadCenterAssetId %>" />
+        <% } %>
+        <% if (usesReferenceUploadCenterSource) { %>
+          <input type="hidden" name="referenceUploadCenterAssetId" value="<%= referencePrefillSource.uploadCenterAssetId %>" />
+        <% } %>
+        <label>
+          <span>Base Image</span>
+          <input
+            id="fusion-base-input"
+            class="visually-hidden-input"
+            type="file"
+            name="baseImage"
+            accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+            <%= showLegacyUploader && !usesBaseUploadCenterSource ? "required" : "" %>
+          />
+          <% if (!showLegacyUploader && usesBaseUploadCenterSource) { %>
+            <div class="prefill-source-card">
+              <div class="prefill-source-card-head">
+                <strong>Base from File Center</strong>
+                <span class="muted"><%= basePrefillSource.fileName %></span>
+              </div>
+              <img class="prefill-source-inline-image" src="<%= basePrefillSource.thumbUrl || basePrefillSource.previewUrl %>" alt="<%= basePrefillSource.fileName %>" />
+              <div class="tool-entry-actions">
+                <a class="button button-small button-secondary" href="<%= sitePath(`/upload-center?sendTo=fusion&sendRole=base${usesReferenceUploadCenterSource ? `&referenceUploadCenterAssetId=${encodeURIComponent(referencePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Change base</a>
+                <a class="button button-small button-secondary" href="<%= sitePath(`/fusion?baseUploadCenterAssetId=${encodeURIComponent(basePrefillSource.uploadCenterAssetId)}&legacyUploader=1${usesReferenceUploadCenterSource ? `&referenceUploadCenterAssetId=${encodeURIComponent(referencePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else if (!showLegacyUploader) { %>
+            <div class="tool-entry-callout">
+              <strong>Select the base image in File Center.</strong>
+              <div class="tool-entry-actions">
+                <a class="button button-small" href="<%= sitePath(`/upload-center?sendTo=fusion&sendRole=base${usesReferenceUploadCenterSource ? `&referenceUploadCenterAssetId=${encodeURIComponent(referencePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Choose base</a>
+                <a class="button button-small button-secondary" href="<%= sitePath('/fusion?legacyUploader=1') %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="upload-dropzone fusion-dropzone" id="fusion-base-dropzone" aria-label="Select a base image by click or drag and drop">
+              <strong><%= usesBaseUploadCenterSource ? "Replace base image" : "Drop base image here" %></strong>
+              <span><%= usesBaseUploadCenterSource ? "or click to choose a local fallback file" : "or click to open the file browser" %></span>
+              <small>Controls the main scene and composition.</small>
+              <small id="fusion-base-file-name" class="muted"><%= usesBaseUploadCenterSource ? `Selected: ${basePrefillSource.fileName}` : "No file selected" %></small>
+            </div>
+          <% } %>
+        </label>
+
+        <label>
+          <span>Reference Image</span>
+          <input
+            id="fusion-reference-input"
+            class="visually-hidden-input"
+            type="file"
+            name="referenceImage"
+            accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+            <%= showLegacyUploader && !usesReferenceUploadCenterSource ? "required" : "" %>
+          />
+          <% if (!showLegacyUploader && usesReferenceUploadCenterSource) { %>
+            <div class="prefill-source-card">
+              <div class="prefill-source-card-head">
+                <strong>Reference from File Center</strong>
+                <span class="muted"><%= referencePrefillSource.fileName %></span>
+              </div>
+              <img class="prefill-source-inline-image" src="<%= referencePrefillSource.thumbUrl || referencePrefillSource.previewUrl %>" alt="<%= referencePrefillSource.fileName %>" />
+              <div class="tool-entry-actions">
+                <a class="button button-small button-secondary" href="<%= sitePath(`/upload-center?sendTo=fusion&sendRole=reference${usesBaseUploadCenterSource ? `&baseUploadCenterAssetId=${encodeURIComponent(basePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Change reference</a>
+                <a class="button button-small button-secondary" href="<%= sitePath(`/fusion?referenceUploadCenterAssetId=${encodeURIComponent(referencePrefillSource.uploadCenterAssetId)}&legacyUploader=1${usesBaseUploadCenterSource ? `&baseUploadCenterAssetId=${encodeURIComponent(basePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else if (!showLegacyUploader) { %>
+            <div class="tool-entry-callout">
+              <strong>Select the reference image in File Center.</strong>
+              <div class="tool-entry-actions">
+                <a class="button button-small" href="<%= sitePath(`/upload-center?sendTo=fusion&sendRole=reference${usesBaseUploadCenterSource ? `&baseUploadCenterAssetId=${encodeURIComponent(basePrefillSource.uploadCenterAssetId)}` : ""}`) %>">Choose reference</a>
+                <a class="button button-small button-secondary" href="<%= sitePath('/fusion?legacyUploader=1') %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="upload-dropzone fusion-dropzone" id="fusion-reference-dropzone" aria-label="Select a reference image by click or drag and drop">
+              <strong><%= usesReferenceUploadCenterSource ? "Replace reference image" : "Drop reference image here" %></strong>
+              <span><%= usesReferenceUploadCenterSource ? "or click to choose a local fallback file" : "or click to open the file browser" %></span>
+              <small>Used only as the semantic source for requested objects or styling.</small>
+              <small id="fusion-reference-file-name" class="muted"><%= usesReferenceUploadCenterSource ? `Selected: ${referencePrefillSource.fileName}` : "No file selected" %></small>
+            </div>
+          <% } %>
+        </label>
+
+        <label>
+          <span>Prompt</span>
+          <textarea
+            name="prompt"
+            id="fusion-prompt"
+            rows="5"
+            placeholder="Use the object from the reference image in the base image and create one coherent final image."
+            required
+          ><%= submittedPrompt || "" %></textarea>
+        </label>
+        <div class="prompt-iterate-row">
+          <button class="button button-secondary" type="button" id="fusion-iterate-button">Iterate Prompt</button>
+          <small class="muted" id="fusion-iterate-status">Refine prompt with LLM before generation.</small>
+        </div>
+
+        <label>
+          <span>Target Aspect Ratio</span>
+          <select name="targetAspectRatio" required>
+            <% (aspectRatioChoices || []).forEach((item) => { %>
+              <option value="<%= item %>" <%= item === (defaultAspectRatio || "1:1") ? "selected" : "" %>><%= item %></option>
+            <% }) %>
+          </select>
+          <small class="muted">Input ratios can differ. The output ratio is fixed to this target.</small>
+        </label>
+
+        <div class="form-submit-row">
+          <% if (submitBlocked) { %>
+            <span title="<%= submitBlockTitle %>">
+              <button class="button button-large" type="submit" disabled id="fusion-submit-button">Fuse Images</button>
+            </span>
+          <% } else { %>
+            <button class="button button-large" type="submit" id="fusion-submit-button">Fuse Images</button>
+          <% } %>
+        </div>
+      </form>
+    </article>
+
+    <article class="panel-card fusion-output-panel">
+      <div class="section-head">
+        <div>
+          <h2>Output</h2>
+          <% if (resultSession) { %>
+            <p class="muted">Created <%= formatDate(resultSession.createdAt) %></p>
+          <% } else { %>
+            <p class="muted">The fused result appears here.</p>
+          <% } %>
+        </div>
+        <% if (resultSession) { %>
+          <details class="action-menu">
+            <summary class="action-menu-trigger" aria-label="Open fusion actions">⋯</summary>
+            <div class="action-menu-panel">
+              <a class="action-menu-link" href="<%= sitePath(`/canvas-v2?sourceFusionSessionId=${encodeURIComponent(resultSession.id)}&sourceFusionFile=${encodeURIComponent("result.png")}`) %>">Open in Canvas</a>
+              <a class="action-menu-link" href="<%= sitePath(`/fusion/assets/${encodeURIComponent(resultSession.id)}/result.png`) %>" download="image-fusion-result.png">Download PNG</a>
+            </div>
+          </details>
+        <% } %>
+      </div>
+
+      <div class="fusion-result-shell">
+        <% if (resultDataUrl) { %>
+          <img src="<%= resultDataUrl %>" alt="ImageFusion result" class="fusion-result-image" />
+        <% } else { %>
+          <div class="fusion-empty-state">No fusion output yet.</div>
+        <% } %>
+      </div>
+      <div class="fusion-submit-state" id="fusion-submit-state" hidden>
+        <strong>Generation started.</strong>
+        <span>The fusion job is now running on the worker. This page will update when the result returns.</span>
+      </div>
+    </article>
+  </section>
+</main>
+<script>
+  (() => {
+    const form = document.getElementById("fusion-form");
+    const promptField = document.getElementById("fusion-prompt");
+    const iterateButton = document.getElementById("fusion-iterate-button");
+    const iterateStatus = document.getElementById("fusion-iterate-status");
+    const submitButton = document.getElementById("fusion-submit-button");
+    const submitState = document.getElementById("fusion-submit-state");
+
+    if (typeof window.mdsoAttachPromptIteration === "function") {
+      window.mdsoAttachPromptIteration({
+        promptField,
+        button: iterateButton,
+        statusNode: iterateStatus,
+      });
+    }
+
+    const bindDropzone = ({ inputId, dropzoneId, fileNameId }) => {
+      const input = document.getElementById(inputId);
+      const dropzone = document.getElementById(dropzoneId);
+      const fileNameNode = document.getElementById(fileNameId);
+      if (!input || !dropzone || !fileNameNode) {
+        return;
+      }
+
+      const updateFileName = () => {
+        const file = input.files && input.files[0];
+        fileNameNode.textContent = file ? `Selected: ${file.name}` : "No file selected";
+        dropzone.classList.toggle("has-file", Boolean(file));
+      };
+
+      const setSingleFile = (file) => {
+        if (!file) {
+          return;
+        }
+        try {
+          const transfer = new DataTransfer();
+          transfer.items.add(file);
+          input.files = transfer.files;
+          updateFileName();
+        } catch {
+          // Ignore browsers that block programmatic assignment.
+        }
+      };
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "dragend", "drop"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (event) => {
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || files.length === 0) {
+          return;
+        }
+        setSingleFile(files[0]);
+      });
+
+      input.addEventListener("change", updateFileName);
+      updateFileName();
+    };
+
+    bindDropzone({
+      inputId: "fusion-base-input",
+      dropzoneId: "fusion-base-dropzone",
+      fileNameId: "fusion-base-file-name",
+    });
+
+    bindDropzone({
+      inputId: "fusion-reference-input",
+      dropzoneId: "fusion-reference-dropzone",
+      fileNameId: "fusion-reference-file-name",
+    });
+
+    if (form && submitButton && submitState) {
+      form.addEventListener("submit", (event) => {
+        if (submitButton.disabled) {
+          return;
+        }
+        event.preventDefault();
+        form.classList.add("is-submitting");
+        submitButton.disabled = true;
+        submitButton.textContent = "Starting...";
+        submitState.hidden = false;
+
+        window.requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            form.submit();
+          }, 80);
+        });
+      });
+    }
+  })();
+</script>
+<%- include("../partials/foot") %>

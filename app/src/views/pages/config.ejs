@@ -1,0 +1,389 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell config-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Administration</p>
+    <h1>System Config</h1>
+    <p class="lede">Compact operator view for backend, defaults and queue policy.</p>
+  </section>
+
+  <% if (saved) { %>
+    <div class="notice success">Configuration saved.</div>
+  <% } %>
+
+  <section class="config-workbench">
+    <article class="panel-card config-main-panel">
+      <form action="/config" method="post" class="config-form">
+        <section class="config-block">
+          <div class="config-block-head">
+            <h2>Backend Access</h2>
+            <p class="muted">Multi-Comfy backend pool with workload routing for image, video and audio.</p>
+          </div>
+          <input type="hidden" name="comfyBackendsJson" id="comfy-backends-json" />
+          <input type="hidden" name="comfyRoutingJson" id="comfy-routing-json" />
+
+          <div class="config-grid compact-two">
+            <label>
+              <span>Image Backend</span>
+              <select id="comfy-route-image"></select>
+            </label>
+            <label>
+              <span>Video Backend</span>
+              <select id="comfy-route-video"></select>
+            </label>
+            <label>
+              <span>Audio Backend</span>
+              <select id="comfy-route-audio"></select>
+            </label>
+          </div>
+
+          <div id="comfy-backend-list" class="config-grid" style="margin-top:.75rem;"></div>
+
+          <div class="config-actions" style="justify-content:flex-start;">
+            <button class="button button-secondary button-compact" type="button" id="comfy-add-backend">Add Backend</button>
+          </div>
+
+          <div class="config-grid compact-two">
+            <label>
+              <span>Legacy Host / IP (fallback)</span>
+              <input
+                type="text"
+                name="comfyHost"
+                value="<%= settings.comfyHost || '' %>"
+                placeholder="192.168.1.210:8188 or http://192.168.1.210:8188"
+                autocomplete="off"
+              />
+            </label>
+            <label>
+              <span>Legacy API Key (fallback)</span>
+              <input
+                type="password"
+                name="comfyApiKey"
+                value="<%= settings.comfyApiKey || '' %>"
+                placeholder="Optional"
+                autocomplete="off"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section class="config-block">
+          <div class="config-block-head">
+            <h2>Global Defaults</h2>
+            <p class="muted">Applied to new jobs when no user override exists.</p>
+          </div>
+          <div class="config-grid">
+            <label>
+              <span>Cleanup Prompt</span>
+              <textarea
+                name="cleanupPrompt"
+                rows="3"
+                placeholder="upscale. remove all but character. normalize pose standing"
+              ><%= settings.cleanupPrompt || '' %></textarea>
+            </label>
+            <label>
+              <span>System Prompt (Optimize)</span>
+              <textarea
+                name="systemPrompt"
+                rows="2"
+                placeholder="Keep Original Style"
+              ><%= settings.systemPrompt || '' %></textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="config-block">
+          <div class="config-block-head">
+            <h2>Queue And Policy</h2>
+            <p class="muted">Retention window and admin-only generation lock.</p>
+          </div>
+          <div class="config-grid compact-two">
+            <label>
+              <span>
+                Review Retention (min)
+                <span class="info-tip" data-tooltip="After an expand job finishes, owner can still retry while worker stays reserved. Set 0 to disable retention window.">?</span>
+              </span>
+              <input
+                type="number"
+                name="reviewRetentionMinutes"
+                min="0"
+                step="1"
+                value="<%= Number.isFinite(Number(settings.reviewRetentionMinutes)) ? Math.floor(Number(settings.reviewRetentionMinutes)) : 5 %>"
+                placeholder="5"
+                autocomplete="off"
+              />
+            </label>
+            <label class="toggle-label config-toggle">
+              <input
+                type="checkbox"
+                name="adminOnlyMode"
+                value="1"
+                <%= runtimeState?.adminOnlyMode?.active ? "checked" : "" %>
+              />
+              <span>Admin-only generation mode</span>
+            </label>
+          </div>
+        </section>
+
+        <div class="config-actions">
+          <button class="button button-compact" type="submit">Save Configuration</button>
+        </div>
+      </form>
+    </article>
+
+    <aside class="config-side">
+      <article class="panel-card config-side-card">
+        <div class="config-block-head compact">
+          <h2>Runtime State</h2>
+        </div>
+        <div class="runtime-kv">
+          <p><span>Current Checkpoint</span><strong><%= runtimeState?.currentLoadedCheckpoint || "n/a" %></strong></p>
+          <p><span>Updated At</span><strong><%= runtimeState?.updatedAt ? formatDate(runtimeState.updatedAt) : "n/a" %></strong></p>
+          <p><span>Admin-Only</span><strong><%= runtimeState?.adminOnlyMode?.active ? "active" : "off" %></strong></p>
+          <p><span>Enabled By</span><strong><%= runtimeState?.adminOnlyMode?.enabledByUsername || "n/a" %></strong></p>
+          <p><span>Canvas Reservation</span><strong><%= runtimeState?.canvasReservation?.active ? "active" : "off" %></strong></p>
+          <p><span>Reserved By</span><strong><%= runtimeState?.canvasReservation?.ownerUsername || "n/a" %></strong></p>
+        </div>
+      </article>
+
+      <article class="panel-card config-side-card">
+        <div class="config-block-head compact">
+          <h2>Execution Rules</h2>
+        </div>
+        <ul class="config-note-list">
+          <li>Each workload can target a different Comfy backend.</li>
+          <li>Prompt defaults are frozen at job creation time.</li>
+          <li>Retention keeps worker slot reserved for review retries.</li>
+          <li>Admin-only mode blocks new generative actions for non-admin users.</li>
+        </ul>
+      </article>
+    </aside>
+  </section>
+</main>
+<script>
+  (() => {
+    const initialBackends = <%- JSON.stringify(Array.isArray(settings.comfyBackends) ? settings.comfyBackends : []) %>;
+    const initialRouting = <%- JSON.stringify(settings.comfyRouting || {}) %>;
+
+    const listHost = document.getElementById("comfy-backend-list");
+    const addButton = document.getElementById("comfy-add-backend");
+    const routeImage = document.getElementById("comfy-route-image");
+    const routeVideo = document.getElementById("comfy-route-video");
+    const routeAudio = document.getElementById("comfy-route-audio");
+    const backendsInput = document.getElementById("comfy-backends-json");
+    const routingInput = document.getElementById("comfy-routing-json");
+
+    if (!listHost || !addButton || !routeImage || !routeVideo || !routeAudio || !backendsInput || !routingInput) {
+      return;
+    }
+
+    const state = {
+      backends: Array.isArray(initialBackends) ? initialBackends.map((item, index) => ({
+        id: String(item?.id || `backend-${index + 1}`),
+        name: String(item?.name || ""),
+        host: String(item?.host || ""),
+        apiKey: String(item?.apiKey || ""),
+        enabled: item?.enabled !== false,
+      })) : [],
+      routing: {
+        imageBackendId: String(initialRouting?.imageBackendId || ""),
+        videoBackendId: String(initialRouting?.videoBackendId || ""),
+        audioBackendId: String(initialRouting?.audioBackendId || ""),
+      },
+    };
+
+    function slugify(value) {
+      return String(value || "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+
+    function ensureBackendIds() {
+      const used = new Set();
+      state.backends = state.backends.map((entry, index) => {
+        let id = slugify(entry.id || entry.name || `backend-${index + 1}`) || `backend-${index + 1}`;
+        if (used.has(id)) {
+          let suffix = 2;
+          while (used.has(`${id}-${suffix}`)) {
+            suffix += 1;
+          }
+          id = `${id}-${suffix}`;
+        }
+        used.add(id);
+        return {
+          ...entry,
+          id,
+          name: String(entry.name || "").trim() || id,
+          host: String(entry.host || "").trim(),
+          apiKey: String(entry.apiKey || ""),
+          enabled: entry.enabled !== false,
+        };
+      });
+    }
+
+    function backendOptions() {
+      return state.backends.map((entry) => ({
+        id: String(entry.id || ""),
+        label: `${entry.name || entry.id}${entry.enabled === false ? " (disabled)" : ""}`,
+      }));
+    }
+
+    function pickRoute(currentId, fallbackId) {
+      const options = backendOptions();
+      if (currentId && options.some((entry) => entry.id === currentId)) {
+        return currentId;
+      }
+      if (fallbackId && options.some((entry) => entry.id === fallbackId)) {
+        return fallbackId;
+      }
+      return options[0]?.id || "";
+    }
+
+    function syncRouteSelect(selectEl, selectedId) {
+      const options = backendOptions();
+      selectEl.innerHTML = "";
+      for (const option of options) {
+        const node = document.createElement("option");
+        node.value = option.id;
+        node.textContent = option.label;
+        if (option.id === selectedId) {
+          node.selected = true;
+        }
+        selectEl.appendChild(node);
+      }
+      if (!options.length) {
+        const node = document.createElement("option");
+        node.value = "";
+        node.textContent = "No backend configured";
+        node.selected = true;
+        selectEl.appendChild(node);
+      }
+    }
+
+    function createBackendCard(entry, index) {
+      const card = document.createElement("div");
+      card.className = "panel-card";
+      card.innerHTML = `
+        <div class="config-block-head compact">
+          <h3>Backend ${index + 1}</h3>
+        </div>
+        <div class="config-grid compact-two">
+          <label>
+            <span>Name</span>
+            <input type="text" data-role="name" value="${entry.name.replace(/"/g, "&quot;")}" />
+          </label>
+          <label>
+            <span>ID</span>
+            <input type="text" data-role="id" value="${entry.id.replace(/"/g, "&quot;")}" />
+          </label>
+          <label>
+            <span>Host</span>
+            <input type="text" data-role="host" value="${entry.host.replace(/"/g, "&quot;")}" placeholder="http://192.168.1.210:8188" />
+          </label>
+          <label>
+            <span>API Key (optional)</span>
+            <input type="password" data-role="apiKey" value="${entry.apiKey.replace(/"/g, "&quot;")}" />
+          </label>
+          <label class="toggle-label config-toggle">
+            <input type="checkbox" data-role="enabled" ${entry.enabled ? "checked" : ""} />
+            <span>Enabled</span>
+          </label>
+        </div>
+        <div class="config-actions" style="justify-content:flex-end;">
+          <button class="button button-secondary button-compact" type="button" data-role="remove">Remove</button>
+        </div>
+      `;
+
+      const idInput = card.querySelector('[data-role="id"]');
+      const nameInput = card.querySelector('[data-role="name"]');
+      const hostInput = card.querySelector('[data-role="host"]');
+      const apiKeyInput = card.querySelector('[data-role="apiKey"]');
+      const enabledInput = card.querySelector('[data-role="enabled"]');
+      const removeButton = card.querySelector('[data-role="remove"]');
+
+      function writeBack() {
+        state.backends[index] = {
+          ...state.backends[index],
+          id: String(idInput?.value || ""),
+          name: String(nameInput?.value || ""),
+          host: String(hostInput?.value || ""),
+          apiKey: String(apiKeyInput?.value || ""),
+          enabled: Boolean(enabledInput?.checked),
+        };
+        render();
+      }
+
+      idInput?.addEventListener("change", writeBack);
+      nameInput?.addEventListener("change", writeBack);
+      hostInput?.addEventListener("change", writeBack);
+      apiKeyInput?.addEventListener("change", writeBack);
+      enabledInput?.addEventListener("change", writeBack);
+      removeButton?.addEventListener("click", () => {
+        state.backends.splice(index, 1);
+        render();
+      });
+
+      return card;
+    }
+
+    function syncHiddenFields() {
+      backendsInput.value = JSON.stringify(state.backends);
+      routingInput.value = JSON.stringify(state.routing);
+    }
+
+    function render() {
+      ensureBackendIds();
+      state.routing.imageBackendId = pickRoute(state.routing.imageBackendId, "");
+      state.routing.videoBackendId = pickRoute(state.routing.videoBackendId, state.routing.imageBackendId);
+      state.routing.audioBackendId = pickRoute(state.routing.audioBackendId, state.routing.videoBackendId);
+
+      listHost.innerHTML = "";
+      if (!state.backends.length) {
+        const muted = document.createElement("p");
+        muted.className = "muted";
+        muted.textContent = "No backend configured yet.";
+        listHost.appendChild(muted);
+      } else {
+        state.backends.forEach((entry, index) => {
+          listHost.appendChild(createBackendCard(entry, index));
+        });
+      }
+
+      syncRouteSelect(routeImage, state.routing.imageBackendId);
+      syncRouteSelect(routeVideo, state.routing.videoBackendId);
+      syncRouteSelect(routeAudio, state.routing.audioBackendId);
+      syncHiddenFields();
+    }
+
+    function addBackend() {
+      const nextIndex = state.backends.length + 1;
+      state.backends.push({
+        id: `backend-${nextIndex}`,
+        name: `Comfy ${nextIndex}`,
+        host: "",
+        apiKey: "",
+        enabled: true,
+      });
+      render();
+    }
+
+    routeImage.addEventListener("change", () => {
+      state.routing.imageBackendId = String(routeImage.value || "");
+      render();
+    });
+    routeVideo.addEventListener("change", () => {
+      state.routing.videoBackendId = String(routeVideo.value || "");
+      render();
+    });
+    routeAudio.addEventListener("change", () => {
+      state.routing.audioBackendId = String(routeAudio.value || "");
+      render();
+    });
+    addButton.addEventListener("click", addBackend);
+
+    render();
+  })();
+</script>
+<%- include("../partials/foot") %>

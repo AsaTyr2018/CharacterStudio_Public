@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: character-studio-config
+  namespace: character-studio
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  MDSO_SESSION_COOKIE_NAME: "character_studio_session"
+  MDSO_SESSION_TTL_DAYS: "7"
+  MDSO_BOOTSTRAP_ADMIN_USERNAME: "admin"
+  MDSO_BOOTSTRAP_ADMIN_EMAIL: "admin@example.local"
+  MDSO_REDIS_URL: "redis://character-studio-redis:6379"
+  MDSO_WORKER_INTERNAL_URL: "http://character-studio-worker-internal:3004"
+  MDSO_WORKER_INTERNAL_PORT: "3004"
+  COMFYUI_HOST: "http://comfyui.example.local:8188"
+  COMFYUI_REQUEST_TIMEOUT_MS: "600000"
+  COMFYUI_POLL_INTERVAL_MS: "2000"
+  COMFYUI_POLL_TIMEOUT_MS: "600000"
+  COMFYUI_CHECKPOINT_NAME: "Qwen-Rapid-AIO-NSFW-v23.safetensors"
+  QWEN_RAPID_AIO_STEPS: "8"
+  QWEN_RAPID_AIO_CFG: "1"
+  QWEN_RAPID_AIO_SAMPLER_NAME: "sa_solver"
+  QWEN_RAPID_AIO_SCHEDULER_NAME: "beta"
+  QWEN_RAPID_AIO_WIDTH: "768"
+  QWEN_RAPID_AIO_HEIGHT: "768"
+  ACE_STEP_AUDIO_CHECKPOINT: "ace_step_1.5_turbo_aio.safetensors"
+  MDSO_S3_ENABLED: "false"
+  MDSO_S3_ENDPOINT: ""
+  MDSO_S3_BUCKET: "character-studio"
+  MDSO_S3_REGION: "us-east-1"
+  MDSO_S3_FORCE_PATH_STYLE: "true"
+  MDSO_REPORTS_ENABLED: "false"

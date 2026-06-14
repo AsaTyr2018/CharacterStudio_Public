@@ -1,0 +1,112 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Motion</p>
+    <h1>I2V Scenary</h1>
+    <p class="lede">Upload 6 frames first. The editor opens on the next page and lets you define each transition before the sequence is sent as one queue job.</p>
+  </section>
+
+  <section class="panel-card scenary-upload-panel">
+    <form class="stack-form modern-form scenary-upload-form" method="post" action="<%= sitePath('/i2v-scenary/drafts') %>" enctype="multipart/form-data">
+      <label>
+        <span>Source Images</span>
+        <input
+          name="sourceImages"
+          id="i2v-scenary-source-input"
+          class="visually-hidden-input"
+          type="file"
+          multiple
+          accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+        />
+        <div class="upload-dropzone fusion-dropzone scenary-dropzone" id="i2v-scenary-dropzone" aria-label="Select exactly 6 source images by click or drag and drop">
+          <strong>Drop 6 source images here</strong>
+          <span>or click to open the file browser</span>
+          <small>The scenary will later run as 1→2, 2→3, 3→4, 4→5, 5→6.</small>
+          <small id="i2v-scenary-file-name" class="muted">No files selected</small>
+        </div>
+      </label>
+
+      <div class="scenary-frame-strip" id="i2v-scenary-preview-grid">
+        <% for (let index = 0; index < 6; index += 1) { %>
+          <figure class="scenary-frame-card">
+            <div class="scenary-frame-preview scenary-frame-preview-empty" data-frame-preview="<%= index %>">
+              <span>Frame <%= index + 1 %></span>
+            </div>
+            <figcaption>Frame <%= index + 1 %></figcaption>
+          </figure>
+        <% } %>
+      </div>
+
+      <div class="form-submit-row">
+        <button class="button button-large" type="submit" id="i2v-scenary-submit" disabled>Open Scene Editor</button>
+      </div>
+      <p class="notice">The upload step does not reserve the queue yet. Queue reservation starts only after you submit the editor.</p>
+    </form>
+  </section>
+</main>
+<script>
+  (() => {
+    const input = document.getElementById("i2v-scenary-source-input");
+    const dropzone = document.getElementById("i2v-scenary-dropzone");
+    const fileNameNode = document.getElementById("i2v-scenary-file-name");
+    const submitButton = document.getElementById("i2v-scenary-submit");
+    const previewNodes = Array.from(document.querySelectorAll("[data-frame-preview]"));
+
+    const setEmpty = (node, index) => {
+      node.className = "scenary-frame-preview scenary-frame-preview-empty";
+      node.innerHTML = `<span>Frame ${index + 1}</span>`;
+    };
+
+    const syncState = () => {
+      const files = Array.from(input?.files || []);
+      fileNameNode.textContent = files.length === 0
+        ? "No files selected"
+        : `${files.length} / 6 files selected`;
+      submitButton.disabled = files.length !== 6;
+
+      previewNodes.forEach((node, index) => {
+        const file = files[index];
+        if (!file) {
+          setEmpty(node, index);
+          return;
+        }
+        node.className = "scenary-frame-preview";
+        node.innerHTML = "";
+        const image = document.createElement("img");
+        image.alt = `Frame ${index + 1}`;
+        image.src = URL.createObjectURL(file);
+        image.addEventListener("load", () => URL.revokeObjectURL(image.src), { once: true });
+        node.appendChild(image);
+      });
+    };
+
+    dropzone?.addEventListener("click", () => input?.click());
+    input?.addEventListener("change", syncState);
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone?.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropzone?.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("is-dragover");
+      });
+    });
+
+    dropzone?.addEventListener("drop", (event) => {
+      const files = Array.from(event.dataTransfer?.files || []).slice(0, 6);
+      const transfer = new DataTransfer();
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+      syncState();
+    });
+
+    syncState();
+  })();
+</script>
+<%- include("../partials/foot") %>

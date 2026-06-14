@@ -1,0 +1,32 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Documentation</p>
+    <h1>Functions</h1>
+    <p class="lede">Kurzreferenz fuer die Kernfunktionen des Tools.</p>
+  </section>
+
+  <section class="docs-grid">
+    <% docsSections.forEach((section) => { %>
+      <article class="panel-card doc-card">
+        <div class="section-head">
+          <h2><%= section.title %></h2>
+          <% if (section.href) { %>
+            <a href="<%= section.href %>">Open</a>
+          <% } %>
+        </div>
+        <p class="doc-summary"><%= section.summary %></p>
+        <div class="doc-table">
+          <% section.rows.forEach((row) => { %>
+            <div class="doc-row">
+              <div class="doc-key"><%= row.label %></div>
+              <div class="doc-value"><%= row.value %></div>
+            </div>
+          <% }) %>
+        </div>
+      </article>
+    <% }) %>
+  </section>
+</main>
+<%- include("../partials/foot") %>

@@ -1,0 +1,77 @@
+    <% if (currentUser) { %>
+      <div id="site-toast-root" class="site-toast-root" aria-live="polite" aria-atomic="true"></div>
+      <script defer src="/js/site-notifications.js"></script>
+      <% if (reportsEnabled) { %>
+        <div
+          id="report-widget"
+          class="report-widget"
+          data-report-submit-url="<%= reportSubmitPath || (typeof sitePath === 'function' ? sitePath('/reports/submit') : '/reports/submit') %>"
+        >
+          <button
+            id="report-widget-toggle"
+            class="button report-widget-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="report-widget-panel"
+          >
+            Report
+          </button>
+          <section
+            id="report-widget-panel"
+            class="report-widget-panel form-panel compact-form-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="report-widget-title"
+            hidden
+          >
+            <div class="report-widget-head">
+              <div>
+                <strong id="report-widget-title">Report to Board</strong>
+                <small>Send bugs, issues, and requests straight into Kanban.</small>
+              </div>
+              <button class="button button-small button-secondary" type="button" data-report-close="1">Close</button>
+            </div>
+            <form id="report-widget-form" class="report-widget-form">
+              <label class="field">
+                <span>Title</span>
+                <input
+                  id="report-widget-title-input"
+                  name="title"
+                  type="text"
+                  maxlength="180"
+                  placeholder="Short summary for the board task."
+                  required
+                />
+              </label>
+              <label class="field">
+                <span>Type</span>
+                <select name="reportType" id="report-widget-type">
+                  <option value="request">Request</option>
+                  <option value="issue">Issue</option>
+                  <option value="bug">Bug</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Details</span>
+                <textarea
+                  id="report-widget-message"
+                  name="message"
+                  rows="6"
+                  maxlength="5000"
+                  placeholder="Describe the request, issue, or bug in detail."
+                  required
+                ></textarea>
+              </label>
+              <p id="report-widget-status" class="notice" hidden></p>
+              <div class="report-widget-actions">
+                <button class="button button-secondary" type="button" data-report-close="1">Cancel</button>
+                <button class="button" type="submit" id="report-widget-submit">Submit</button>
+              </div>
+            </form>
+          </section>
+        </div>
+        <script defer src="/js/site-reports.js"></script>
+      <% } %>
+    <% } %>
+  </body>
+</html>

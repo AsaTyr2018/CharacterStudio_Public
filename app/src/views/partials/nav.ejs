@@ -1,0 +1,272 @@
+<%
+  const userIsAdmin = currentUser?.role === "admin";
+  const backendInstances = Array.isArray(comfyBackendInstances) ? comfyBackendInstances : [];
+  const systemSettingsHref = userIsAdmin ? sitePath('/config') : sitePath('/account/config');
+  const operationsHref = sitePath('/jobs');
+  const uploadCenterHref = sitePath('/file-center');
+  const navigationGroups = [
+    {
+      id: "create",
+      label: "Create",
+      items: [
+        { label: "T2I", href: sitePath('/generate'), description: "Text to image generation" },
+        { label: "I2I", href: sitePath('/expand'), description: "Image refinement and optimizer" },
+        userIsAdmin ? { label: "Audio", href: sitePath('/audio'), description: "Text to music generation" } : null,
+        canUseImageFusion ? { label: "Fusion", href: sitePath('/fusion'), description: "Blend multiple source images" } : null,
+        canUseCanvasEditor ? { label: "Canvas Edit", href: sitePath('/canvas-v2'), description: "Manual edit workspace" } : null,
+      ].filter(Boolean),
+    },
+    {
+      id: "motion",
+      label: "Motion",
+      items: [
+        canUseI2V ? { label: "I2V", href: sitePath('/i2v'), description: "Image to video generation" } : null,
+        canUseI2V ? { label: "I2V Scenary", href: sitePath('/i2v-scenary'), description: "2-6 frame sequential motion pipeline" } : null,
+      ].filter(Boolean),
+    },
+    {
+      id: "three-d",
+      label: "3D",
+      items: [
+        canUseI23D ? { label: "I23D", href: sitePath('/i23d'), description: "Image to GLB shape generation" } : null,
+        canUseI23D ? { label: "T23D", href: sitePath('/t23d'), description: "Text to GLB shape generation" } : null,
+        { label: "Mesh / OBJ / STL", disabled: true, description: "Export tooling planned" },
+        { label: "Turnarounds", disabled: true, description: "Multi-angle renders planned" },
+      ].filter(Boolean),
+    },
+    {
+      id: "assets",
+      label: "Assets",
+      items: [
+        { label: "LoRAs", href: sitePath('/loras'), description: "Shared and private LoRA library" },
+        { label: "Prompt Lists", href: sitePath('/prompt-lists'), description: "Reusable prompt sets" },
+      ],
+    },
+    {
+      id: "system",
+      label: "System",
+      items: [
+        { label: "Jobs & Queue", href: operationsHref, description: "Live queue, running work and history" },
+        { label: "Stats", href: sitePath('/'), description: "Dashboard and current totals" },
+        { label: "Settings", href: systemSettingsHref, description: userIsAdmin ? "System configuration" : "Account defaults" },
+      ],
+    },
+  ].filter((group) => Array.isArray(group.items) && group.items.length > 0);
+%>
+<% if (isMobileSite) { %>
+  <header class="mobile-site-header mobile-site-header-modern">
+    <a class="mobile-brand" href="<%= sitePath('/') %>"><span>Character</span> Studio</a>
+    <div class="mobile-header-side">
+      <a class="button button-small button-secondary mobile-ops-link" href="<%= operationsHref %>">Jobs</a>
+      <% if (currentUser) { %>
+        <button class="button button-small button-secondary notification-toggle-button" type="button" data-notification-toggle="1">Alerts</button>
+      <% } %>
+      <div
+        class="top-billing top-billing-<%= comfyStatus?.tone || 'danger' %> top-billing-compact top-billing-with-popover"
+        title="<%= comfyStatus?.title || 'No data' %>"
+      >
+        <span class="top-billing-label">Backend</span>
+        <strong><%= comfyStatus?.valueText || 'No host' %></strong>
+        <% if (backendInstances.length > 0) { %>
+          <div class="top-billing-popover" role="tooltip" aria-label="Backend instances">
+            <p class="top-billing-popover-title">Instances</p>
+            <ul class="top-billing-instance-list">
+              <% backendInstances.forEach((instance) => { %>
+                <% const workloadText = Array.isArray(instance.workloads) && instance.workloads.length ? instance.workloads.map((item) => String(item || '').toUpperCase()).join(' · ') : 'Unassigned'; %>
+                <li class="top-billing-instance-item">
+                  <span class="top-billing-instance-dot top-billing-instance-dot-<%= instance.online ? 'online' : 'offline' %>"></span>
+                  <span class="top-billing-instance-main">
+                    <strong><%= instance.name || instance.id || 'backend' %></strong>
+                    <small><%= workloadText %><%= instance.enabled === false ? ' · Disabled' : '' %></small>
+                  </span>
+                  <span class="top-billing-instance-state top-billing-instance-state-<%= instance.online ? 'online' : 'offline' %>"><%= instance.stateText || (instance.online ? 'Online' : 'Offline') %></span>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        <% } %>
+      </div>
+      <button class="button button-small button-secondary mobile-menu-toggle" type="button" data-mobile-menu-open="1">Menu</button>
+    </div>
+  </header>
+
+  <div class="mobile-nav-sheet" id="mobile-nav-sheet" hidden>
+    <div class="mobile-nav-backdrop" data-mobile-menu-close="1"></div>
+    <aside class="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Navigation">
+      <div class="mobile-nav-head">
+        <div>
+          <strong><%= currentUser?.username || "guest" %></strong>
+          <% if (currentUser?.role) { %>
+            <small>(<%= currentUser.role %>)</small>
+          <% } %>
+        </div>
+        <div class="mobile-nav-head-actions">
+          <% if (currentUser) { %>
+            <button class="button button-small button-secondary notification-toggle-button" type="button" data-notification-toggle="1">Alerts</button>
+          <% } %>
+          <button class="button button-small button-secondary" type="button" data-mobile-menu-close="1">Close</button>
+        </div>
+      </div>
+      <div class="mobile-nav-quick-links">
+        <a class="button button-small" href="<%= uploadCenterHref %>">File Center</a>
+      </div>
+      <nav class="mobile-nav-groups">
+        <% navigationGroups.forEach((group) => { %>
+          <section class="mobile-nav-group">
+            <span class="mobile-nav-group-label"><%= group.label %></span>
+            <div class="mobile-nav-links">
+              <% group.items.forEach((item) => { %>
+                <% if (item.disabled) { %>
+                  <span class="mobile-nav-link is-disabled">
+                    <strong><%= item.label %></strong>
+                    <small><%= item.description %></small>
+                  </span>
+                <% } else { %>
+                  <a href="<%= item.href %>">
+                    <strong><%= item.label %></strong>
+                    <small><%= item.description %></small>
+                  </a>
+                <% } %>
+              <% }) %>
+            </div>
+          </section>
+        <% }) %>
+      </nav>
+      <% if (currentUser) { %>
+        <form action="<%= sitePath('/logout') %>" method="post" class="mobile-nav-logout">
+          <button class="button" type="submit">Logout</button>
+        </form>
+      <% } %>
+    </aside>
+  </div>
+<% } else { %>
+  <header class="site-header site-header-modern">
+    <div class="site-header-brandbar">
+      <a class="brand" href="<%= sitePath('/') %>"><span>Character</span> Studio</a>
+      <div
+        class="top-billing top-billing-<%= comfyStatus?.tone || 'danger' %> top-billing-with-popover"
+        title="<%= comfyStatus?.title || 'No data' %>"
+      >
+        <span class="top-billing-label">Backend</span>
+        <strong><%= comfyStatus?.valueText || 'No host' %></strong>
+        <% if (backendInstances.length > 0) { %>
+          <div class="top-billing-popover" role="tooltip" aria-label="Backend instances">
+            <p class="top-billing-popover-title">Instances</p>
+            <ul class="top-billing-instance-list">
+              <% backendInstances.forEach((instance) => { %>
+                <% const workloadText = Array.isArray(instance.workloads) && instance.workloads.length ? instance.workloads.map((item) => String(item || '').toUpperCase()).join(' · ') : 'Unassigned'; %>
+                <li class="top-billing-instance-item">
+                  <span class="top-billing-instance-dot top-billing-instance-dot-<%= instance.online ? 'online' : 'offline' %>"></span>
+                  <span class="top-billing-instance-main">
+                    <strong><%= instance.name || instance.id || 'backend' %></strong>
+                    <small><%= workloadText %><%= instance.enabled === false ? ' · Disabled' : '' %></small>
+                  </span>
+                  <span class="top-billing-instance-state top-billing-instance-state-<%= instance.online ? 'online' : 'offline' %>"><%= instance.stateText || (instance.online ? 'Online' : 'Offline') %></span>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        <% } %>
+      </div>
+    </div>
+    <nav class="site-nav site-nav-groups" aria-label="Primary navigation">
+      <a class="nav-direct-link" href="<%= uploadCenterHref %>">File Center</a>
+      <% navigationGroups.forEach((group) => { %>
+        <details class="nav-menu nav-menu-group">
+          <summary class="nav-group-summary"><%= group.label %></summary>
+          <div class="nav-menu-panel nav-menu-panel-wide">
+            <% group.items.forEach((item) => { %>
+              <% if (item.disabled) { %>
+                <span class="nav-menu-item nav-menu-item-disabled" aria-disabled="true">
+                  <strong><%= item.label %></strong>
+                  <small><%= item.description %></small>
+                </span>
+              <% } else { %>
+                <a class="nav-menu-item" href="<%= item.href %>">
+                  <strong><%= item.label %></strong>
+                  <small><%= item.description %></small>
+                </a>
+              <% } %>
+            <% }) %>
+          </div>
+        </details>
+      <% }) %>
+    </nav>
+    <div class="site-userbar site-userbar-modern">
+      <a class="button button-small button-secondary site-ops-link" href="<%= operationsHref %>">Jobs</a>
+      <% if (currentUser) { %>
+        <button class="button button-small button-secondary notification-toggle-button" type="button" data-notification-toggle="1">Alerts</button>
+      <% } %>
+      <span class="site-userbar-label">
+        <strong><%= currentUser?.username || "guest" %></strong>
+        <% if (currentUser?.role) { %>
+          <small>(<%= currentUser.role %>)</small>
+        <% } %>
+      </span>
+      <% if (currentUser) { %>
+        <% if (userIsAdmin) { %>
+          <details class="nav-menu nav-menu-utility">
+            <summary class="button button-small button-secondary">Admin</summary>
+            <div class="nav-menu-panel">
+              <a href="<%= sitePath('/config') %>">Config</a>
+              <a href="<%= sitePath('/admin/users') %>">Users</a>
+              <a href="<%= sitePath('/admin/checkpoints') %>">Checkpoints</a>
+              <a href="<%= sitePath('/admin/queue-manager') %>">Queue Manager</a>
+            </div>
+          </details>
+        <% } %>
+        <details class="nav-menu nav-menu-utility">
+          <summary class="button button-small button-secondary">Account</summary>
+          <div class="nav-menu-panel">
+            <a href="<%= sitePath('/account/config') %>">My Config</a>
+            <a href="<%= sitePath('/account/password') %>">Password</a>
+            <form action="<%= sitePath('/logout') %>" method="post">
+              <button class="button-link" type="submit">Logout</button>
+            </form>
+          </div>
+        </details>
+      <% } %>
+    </div>
+  </header>
+<% } %>
+<script>
+  (() => {
+    const navMenus = Array.from(document.querySelectorAll(".nav-menu"));
+    if (!navMenus.length) {
+      return;
+    }
+
+    const closeMenu = (menu) => menu?.removeAttribute("open");
+    const closeOthers = (activeMenu) => {
+      navMenus.forEach((menu) => {
+        if (menu !== activeMenu) {
+          closeMenu(menu);
+        }
+      });
+    };
+
+    navMenus.forEach((menu) => {
+      menu.addEventListener("toggle", () => {
+        if (menu.open) {
+          closeOthers(menu);
+        }
+      });
+
+      menu.querySelectorAll("a, button").forEach((node) => {
+        node.addEventListener("click", () => closeMenu(menu));
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".nav-menu")) {
+        navMenus.forEach(closeMenu);
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        navMenus.forEach(closeMenu);
+      }
+    });
+  })();
+</script>

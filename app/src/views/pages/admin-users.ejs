@@ -1,0 +1,158 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Administration</p>
+    <h1>User Management</h1>
+    <p class="lede">Create accounts, assign roles and disable access without leaving the page.</p>
+  </section>
+
+  <% if (created) { %>
+    <div class="notice success">User created.</div>
+  <% } %>
+  <% if (updated) { %>
+    <div class="notice success">User updated.</div>
+  <% } %>
+
+  <section class="panel-card user-admin-panel">
+    <div class="section-head user-admin-head">
+      <div>
+        <h2>Create User</h2>
+        <p class="muted">Admin-only. Accounts get a temporary password here and can change it later themselves.</p>
+      </div>
+    </div>
+
+    <form action="/admin/users" method="post" class="user-create-grid">
+      <label>
+        <span>Username</span>
+        <input type="text" name="username" required />
+      </label>
+      <label>
+        <span>Email</span>
+        <input type="email" name="email" required />
+      </label>
+      <label>
+        <span>Password</span>
+        <input type="password" name="password" minlength="8" required />
+      </label>
+      <label>
+        <span>Role</span>
+        <select name="role" required>
+          <option value="user">user</option>
+          <option value="admin">admin</option>
+        </select>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" name="canUseCanvasEditor" value="1" />
+        <span>Canvas Access</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" name="canUseImageFusion" value="1" />
+        <span>ImageFusion Access</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" name="canUseI2V" value="1" />
+        <span>I2V / Scenary Access</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" name="canUseI23D" value="1" />
+        <span>3D Access</span>
+      </label>
+      <div class="user-create-submit">
+        <button class="button button-compact" type="submit">Create User</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel-card user-admin-panel">
+    <div class="section-head user-admin-head">
+      <div>
+        <h2>Accounts</h2>
+        <p class="muted"><%= users.length %> total</p>
+      </div>
+    </div>
+
+    <div class="user-table-wrap">
+      <table class="user-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Role</th>
+            <th>Canvas</th>
+            <th>Fusion</th>
+            <th>I2V / Scenary</th>
+            <th>I23D</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach((user) => { %>
+            <tr>
+              <td class="user-cell-main">
+                <strong><%= user.username %></strong>
+                <span><%= user.email %></span>
+              </td>
+              <td>
+                <form action="/admin/users/<%= user.id %>" method="post" class="user-row-form">
+                  <select name="role" class="compact-control">
+                    <option value="user" <%= user.role === 'user' ? 'selected' : '' %>>user</option>
+                    <option value="admin" <%= user.role === 'admin' ? 'selected' : '' %>>admin</option>
+                  </select>
+              </td>
+              <td>
+                  <label class="toggle-label">
+                    <input type="checkbox" name="canUseCanvasEditor" value="1" <%= (user.role === 'admin' || user.can_use_canvas_editor) ? 'checked' : '' %> />
+                    <span class="status status-<%= (user.role === 'admin' || user.can_use_canvas_editor) ? 'completed' : 'queued' %>">
+                      <%= (user.role === 'admin' || user.can_use_canvas_editor) ? 'enabled' : 'off' %>
+                    </span>
+                  </label>
+              </td>
+              <td>
+                  <label class="toggle-label">
+                    <input type="checkbox" name="canUseImageFusion" value="1" <%= (user.role === 'admin' || user.can_use_image_fusion) ? 'checked' : '' %> />
+                    <span class="status status-<%= (user.role === 'admin' || user.can_use_image_fusion) ? 'completed' : 'queued' %>">
+                      <%= (user.role === 'admin' || user.can_use_image_fusion) ? 'enabled' : 'off' %>
+                    </span>
+                  </label>
+              </td>
+              <td>
+                  <label class="toggle-label">
+                    <input type="checkbox" name="canUseI2V" value="1" <%= (user.role === 'admin' || user.can_use_i2v) ? 'checked' : '' %> />
+                    <span class="status status-<%= (user.role === 'admin' || user.can_use_i2v) ? 'completed' : 'queued' %>">
+                      <%= (user.role === 'admin' || user.can_use_i2v) ? 'enabled' : 'off' %>
+                    </span>
+                  </label>
+              </td>
+              <td>
+                  <label class="toggle-label">
+                    <input type="checkbox" name="canUseI23D" value="1" <%= (user.role === 'admin' || user.can_use_i23d) ? 'checked' : '' %> />
+                    <span class="status status-<%= (user.role === 'admin' || user.can_use_i23d) ? 'completed' : 'queued' %>">
+                      <%= (user.role === 'admin' || user.can_use_i23d) ? 'enabled' : 'off' %>
+                    </span>
+                  </label>
+              </td>
+              <td>
+                  <label class="toggle-label">
+                    <input type="checkbox" name="isActive" value="1" <%= user.is_active ? 'checked' : '' %> />
+                    <span class="status status-<%= user.is_active ? 'completed' : 'failed' %>">
+                      <%= user.is_active ? 'active' : 'inactive' %>
+                    </span>
+                  </label>
+              </td>
+              <td class="user-date-cell">
+                <%= formatDate(user.created_at) %>
+              </td>
+              <td>
+                  <button class="button button-secondary button-compact" type="submit">Save</button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<%- include("../partials/foot") %>

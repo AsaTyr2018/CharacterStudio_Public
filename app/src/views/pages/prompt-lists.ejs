@@ -1,0 +1,82 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Prompt Management</p>
+    <h1>Prompt Lists</h1>
+    <p class="lede">Global lists are visible to everyone. Personal lists stay private to their owner.</p>
+  </section>
+
+  <section class="two-column align-start">
+    <article class="form-panel">
+      <h2><%= editItem ? "Edit Prompt List" : "Create Prompt List" %></h2>
+      <form action="<%= editItem ? `/prompt-lists/${editItem.id}` : '/prompt-lists' %>" method="post" class="stack-form">
+        <label>
+          <span>Name</span>
+          <input type="text" name="name" value="<%= editItem ? editItem.name : '' %>" required />
+        </label>
+
+        <label>
+          <span>Description</span>
+          <input type="text" name="description" value="<%= editItem ? editItem.description : '' %>" />
+        </label>
+
+        <% if (canMarkGlobal) { %>
+          <label style="display:flex;align-items:center;gap:0.65rem;">
+            <input type="checkbox" name="isGlobal" value="1" <%= editItem?.isGlobal ? 'checked' : '' %> />
+            <span>Mark as global</span>
+          </label>
+        <% } %>
+
+        <label>
+          <span>Prompts</span>
+          <textarea name="promptsText" rows="18" required><%= editItem ? editItem.prompts.join('\n') : '' %></textarea>
+        </label>
+
+        <div class="button-row">
+          <button class="button" type="submit"><%= editItem ? "Save Changes" : "Create List" %></button>
+          <% if (editItem) { %>
+            <a class="button button-secondary" href="/prompt-lists">Cancel</a>
+          <% } %>
+        </div>
+      </form>
+    </article>
+
+    <article class="panel-card">
+      <h2>Stored Lists</h2>
+      <% if (promptLists.length === 0) { %>
+        <p class="muted">No prompt lists available yet.</p>
+      <% } else { %>
+        <div class="list-table">
+          <% promptLists.forEach((list) => { %>
+            <% const canModify = currentUser?.role === 'admin' || (!list.isGlobal && currentUser?.id === list.ownerUserId); %>
+            <div class="list-row static-row">
+              <div>
+                <strong><%= list.displayName || list.name %></strong>
+                <span>
+                  <%= list.prompts.length %> prompts
+                  <% if (list.isGlobal) { %>
+                    · global
+                  <% } else if (list.ownerUsername) { %>
+                    · owned by <%= list.ownerUsername %>
+                  <% } %>
+                </span>
+              </div>
+              <div class="inline-actions">
+                <% if (canModify) { %>
+                  <a href="/prompt-lists/<%= list.id %>">Edit</a>
+                  <form action="/prompt-lists/<%= list.id %>/delete" method="post">
+                    <button class="button-link" type="submit">Delete</button>
+                  </form>
+                <% } else { %>
+                  <span class="muted">View only</span>
+                <% } %>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </article>
+  </section>
+</main>
+<%- include("../partials/foot") %>

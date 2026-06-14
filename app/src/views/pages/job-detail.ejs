@@ -1,0 +1,2626 @@
+<%
+  const metadataLabelMap = {
+    promptListId: "Prompt List ID",
+    promptListName: "Prompt List Name",
+    systemPrompt: "System Prompt",
+    customTag: "Custom Tag",
+    model: "Model",
+    loraDisplayName: "LoRA",
+    loraBackendFileName: "LoRA Backend Filename",
+    loraTrigger: "LoRA Trigger",
+    loraVisibility: "LoRA Visibility",
+    useNsfw: "Use NSFW",
+    sourceImageName: "Source Image",
+    sourceWidth: "Source Width",
+    sourceHeight: "Source Height",
+    cleanupPrompt: "Cleanup Prompt",
+    expandOnly: "Optimize Only",
+    preserveSourceRatio: "Preserve Source Ratio",
+    prompt: "Prompt",
+    motionMode: "Motion Mode",
+    audioMode: "Audio Mode",
+    generationProfileId: "Generation Profile",
+    fps: "Workflow FPS",
+    frameCount: "Frame Count",
+    prompts: "Prompts",
+    aspectRatio: "Aspect Ratio",
+    durationPreset: "Clip Length",
+    durationSeconds: "Clip Duration Seconds",
+    estimatedRuntimeSeconds: "Estimated Runtime Seconds",
+    estimatedRuntimeBasis: "Estimated Runtime Basis",
+    estimatedRuntimeSamples: "Estimated Runtime Samples",
+  };
+
+  const orderedMetadataKeys = [
+    "promptListName",
+    "promptListId",
+    "sourceImageName",
+    "sourceWidth",
+    "sourceHeight",
+    "systemPrompt",
+    "customTag",
+    "loraDisplayName",
+    "loraBackendFileName",
+    "loraTrigger",
+    "loraVisibility",
+    "cleanupPrompt",
+    "expandOnly",
+    "preserveSourceRatio",
+    "prompt",
+    "motionMode",
+    "audioMode",
+    "generationProfileId",
+    "fps",
+    "frameCount",
+    "prompts",
+    "aspectRatio",
+    "durationPreset",
+    "durationSeconds",
+    "estimatedRuntimeSeconds",
+    "estimatedRuntimeBasis",
+    "estimatedRuntimeSamples",
+    "model",
+    "useNsfw",
+  ];
+
+  const wideMetadataKeys = new Set([
+    "systemPrompt",
+    "cleanupPrompt",
+    "prompt",
+    "prompts",
+  ]);
+
+  const formatMetadataLabel = (key) =>
+    metadataLabelMap[key] ||
+    String(key || "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (char) => char.toUpperCase())
+      .trim();
+
+  const formatMetadataValue = (value) => {
+    if (value === null || value === undefined || value === "") {
+      return "—";
+    }
+    if (typeof value === "boolean") {
+      return value ? "Yes" : "No";
+    }
+    if (Array.isArray(value)) {
+      return value.length > 0 ? value.join(", ") : "—";
+    }
+    if (typeof value === "object") {
+      return JSON.stringify(value, null, 2);
+    }
+    return String(value);
+  };
+
+  const metadataSource = job?.metadata && typeof job.metadata === "object" ? job.metadata : {};
+  const renderedMetadataEntries = [
+    ...orderedMetadataKeys
+      .filter((key) => Object.prototype.hasOwnProperty.call(metadataSource, key))
+      .map((key) => [key, metadataSource[key]]),
+    ...Object.entries(metadataSource).filter(([key]) => !orderedMetadataKeys.includes(key)),
+  ];
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<% const i23dAssetUrl = (job?.type === "i23d" || job?.type === "t23d") && job?.result?.assetRelativePath
+  ? sitePath(`/jobs/${job.id}/assets?path=${encodeURIComponent(job.result.assetRelativePath)}`)
+  : "";
+%>
+<% if (job?.type === "i23d" || job?.type === "t23d") { %>
+  <script src="/js/vendor/model-viewer.min.js"></script>
+<% } %>
+<main class="page-shell" data-job-id="<%= job.id %>">
+  <section class="page-intro compact-intro job-intro">
+    <p class="eyebrow">Job</p>
+    <h1 class="job-intro-title"><%= job.title %></h1>
+    <p class="lede job-intro-meta">Type: <%= job.type %> | Created: <%= formatDate(job.createdAt) %></p>
+  </section>
+
+  <section class="job-detail-stack">
+    <article class="panel-card job-status-card job-status-card-compact">
+      <div class="job-status-toolbar">
+        <div class="job-status-toolbar-main">
+          <h2>Status</h2>
+          <strong id="job-status-badge" class="status">-</strong>
+        </div>
+        <div class="job-status-toolbar-side">
+          <div class="job-status-chip">
+            <span class="job-status-label">Progress</span>
+            <strong id="job-progress" class="job-status-value">-</strong>
+          </div>
+          <div class="job-status-chip">
+            <span class="job-status-label">Queue</span>
+            <strong id="job-queue-position" class="job-status-value">-</strong>
+          </div>
+          <div class="job-status-chip">
+            <span class="job-status-label">Counter</span>
+            <strong id="job-counter" class="job-status-value">-</strong>
+          </div>
+          <div class="job-status-chip">
+            <span class="job-status-label">ETA</span>
+            <strong id="job-eta" class="job-status-value">-</strong>
+          </div>
+          <button class="button button-secondary button-compact" type="button" id="job-metadata-open">Metadata</button>
+        </div>
+      </div>
+      <div id="job-actions" class="job-actions-compact"></div>
+      <div id="job-error"></div>
+    </article>
+  </section>
+
+  <% if ((job?.type === "i23d" || job?.type === "t23d") && i23dAssetUrl) { %>
+    <section class="panel-card i23d-viewer-panel">
+      <div class="section-head">
+        <h2>3D Preview</h2>
+        <a class="button button-secondary" href="<%= i23dAssetUrl %>" download="<%= (job.result.assetRelativePath || 'model.glb').split('/').pop() %>">Download GLB</a>
+      </div>
+      <div class="i23d-viewer-shell">
+        <model-viewer
+          id="job-inline-model-viewer"
+          src="<%= i23dAssetUrl %>"
+          camera-controls
+          auto-rotate
+          shadow-intensity="0.9"
+          camera-target="0m 0m 0m"
+          camera-orbit="0deg 90deg 8m"
+          environment-image="/media/env_maps/gradient.jpg"
+          style="width: 100%; height: 100%;"
+        ></model-viewer>
+      </div>
+      <p class="muted">The interactive preview loads in the page. The full asset stays on the download path.</p>
+    </section>
+  <% } %>
+
+  <section class="panel-card" id="gallery-section" hidden>
+    <div class="section-head">
+      <h2>Generated Assets</h2>
+      <span class="muted" id="gallery-count"></span>
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+  </section>
+
+  <details class="panel-card result-panel" id="result-section" hidden>
+    <summary class="result-summary">
+      <span>Result</span>
+      <span class="muted">Collapsed by default</span>
+    </summary>
+    <pre id="result-json"></pre>
+  </details>
+
+  <div class="action-modal" id="metadata-modal" hidden>
+    <div class="action-modal-backdrop" data-metadata-close="1"></div>
+    <div class="action-modal-dialog action-modal-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="metadata-modal-title">
+      <div class="section-head">
+        <h2 id="metadata-modal-title">Metadata</h2>
+        <button class="button button-secondary" type="button" data-metadata-close="1">Close</button>
+      </div>
+      <% if (renderedMetadataEntries.length > 0) { %>
+        <dl class="metadata-grid">
+          <% renderedMetadataEntries.forEach(([key, value]) => { %>
+            <div class="metadata-item <%= wideMetadataKeys.has(key) ? 'metadata-item-wide' : '' %>">
+              <dt class="metadata-key"><%= formatMetadataLabel(key) %></dt>
+              <dd class="metadata-value"><%= formatMetadataValue(value) %></dd>
+            </div>
+          <% }) %>
+        </dl>
+      <% } else { %>
+        <p class="muted">No metadata available.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="action-modal" id="retry-modal" hidden>
+    <div class="action-modal-backdrop" data-modal-close="1"></div>
+    <div class="action-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="retry-modal-title">
+      <div class="section-head">
+        <h2 id="retry-modal-title">Retry Image <span class="info-tip" data-tooltip="Generate alternative retry candidates, compare them against the current image, then replace the current result with one selected candidate.">?</span></h2>
+        <button class="button button-secondary" type="button" data-modal-close="1">Close</button>
+      </div>
+      <div class="retry-stage" id="retry-stage-label">Editing prompt</div>
+      <p id="retry-modal-status" class="notice" hidden></p>
+      <div class="retry-modal-layout">
+        <form id="retry-modal-form" class="retry-compose-panel">
+          <label>
+            <span>Prompt</span>
+            <textarea id="retry-modal-prompt" name="prompt" rows="5" placeholder="Enter retry prompt"></textarea>
+          </label>
+        </form>
+        <section id="retry-preview" class="retry-preview-panel">
+          <div class="retry-section-head">
+            <strong>Compare <span class="info-tip" data-tooltip="Current image stays on the left. The selected retry candidate is shown on the right.">?</span></strong>
+          </div>
+          <div class="retry-compare-grid">
+            <article class="panel-card retry-compare-card">
+              <h3>Current</h3>
+              <img id="retry-preview-current-image" class="retry-compare-image" src="" alt="" />
+            </article>
+            <article class="panel-card retry-compare-card">
+              <h3>New</h3>
+              <div id="retry-preview-placeholder" class="retry-empty-state">Generate a candidate to preview it here.</div>
+              <img id="retry-preview-candidate-image" class="retry-compare-image" src="" alt="" hidden />
+            </article>
+          </div>
+          <div id="retry-decision" class="retry-action-bar retry-action-bar-wrap retry-inline-actions" hidden>
+            <button class="button button-secondary" type="button" id="retry-modal-repeat">Generate Again</button>
+            <button class="button button-secondary" type="button" data-retry-decision="keep-old">Close</button>
+            <button class="button" type="button" id="retry-use-this">Use This</button>
+          </div>
+          <div class="retry-section-head">
+            <strong>Stored Candidates <span class="info-tip" data-tooltip="Up to five retry generations stay available during the review window. Select one candidate to replace the current image.">?</span></strong>
+          </div>
+          <div id="retry-candidate-list" class="candidate-list candidate-list-retry"></div>
+        </section>
+      </div>
+      <div class="retry-modal-footer" id="retry-modal-footer">
+        <div class="retry-action-bar" id="retry-edit-actions">
+          <button class="button button-secondary" type="button" data-modal-close="1">Cancel</button>
+          <button class="button" type="submit" form="retry-modal-form">Generate Candidate</button>
+        </div>
+        <div class="retry-action-bar" id="retry-running-actions" hidden>
+          <button class="button button-secondary" type="button" data-modal-close="1">Close</button>
+          <button class="button button-secondary" id="retry-modal-cancel-running" type="button">Stop Generation</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-modal" id="cleanup-review-modal" hidden>
+    <div class="action-modal-backdrop" data-cleanup-modal-close="1"></div>
+    <div class="action-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="cleanup-review-modal-title">
+      <div class="section-head">
+        <h2 id="cleanup-review-modal-title">Review Cleanup <span class="info-tip" data-tooltip="Inspect the cleanup result before variants continue. If it is wrong, regenerate cleanup or adjust the cleanup prompt until one candidate is acceptable.">?</span></h2>
+        <button class="button button-secondary" type="button" data-cleanup-modal-close="1">Close</button>
+      </div>
+      <div class="retry-stage" id="cleanup-review-stage-label">Review cleanup</div>
+      <p id="cleanup-review-status" class="notice" hidden></p>
+      <div class="retry-modal-layout">
+        <form id="cleanup-review-form" class="retry-compose-panel">
+          <label>
+            <span>Cleanup Prompt</span>
+            <textarea id="cleanup-review-prompt" name="prompt" rows="5" placeholder="Enter cleanup prompt"></textarea>
+          </label>
+        </form>
+        <section id="cleanup-review-preview" class="retry-preview-panel">
+          <div class="retry-section-head">
+            <strong>Compare <span class="info-tip" data-tooltip="Source image stays on the left. The selected cleanup candidate is shown on the right.">?</span></strong>
+          </div>
+          <div class="retry-compare-grid">
+            <article class="panel-card retry-compare-card">
+              <h3>Source</h3>
+              <img id="cleanup-review-source-image" class="retry-compare-image" src="" alt="" />
+            </article>
+            <article class="panel-card retry-compare-card">
+              <h3>Cleanup</h3>
+              <div id="cleanup-review-placeholder" class="retry-empty-state">Generate a cleanup candidate to preview it here.</div>
+              <img id="cleanup-review-candidate-image" class="retry-compare-image" src="" alt="" hidden />
+            </article>
+          </div>
+          <div id="cleanup-review-decision" class="retry-action-bar retry-action-bar-wrap retry-inline-actions" hidden>
+            <button class="button button-secondary" type="button" id="cleanup-review-repeat">Generate Again</button>
+            <button class="button" type="button" id="cleanup-review-accept">Use This</button>
+          </div>
+          <div class="retry-section-head">
+            <strong>Stored Cleanup Candidates <span class="info-tip" data-tooltip="Up to five cleanup generations stay available until you approve one candidate for the job.">?</span></strong>
+          </div>
+          <div id="cleanup-review-candidate-list" class="candidate-list candidate-list-cleanup"></div>
+        </section>
+      </div>
+      <div class="retry-modal-footer">
+        <div class="retry-action-bar" id="cleanup-review-edit-actions">
+          <button class="button button-secondary" type="button" data-cleanup-modal-close="1">Close</button>
+          <button class="button" type="submit" form="cleanup-review-form">Generate Cleanup</button>
+        </div>
+        <div class="retry-action-bar" id="cleanup-review-running-actions" hidden>
+          <button class="button button-secondary" type="button" data-cleanup-modal-close="1">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="job-lightbox" hidden>
+    <button class="lightbox-close" type="button" aria-label="Close preview">Close</button>
+    <figure class="lightbox-content">
+      <img id="job-lightbox-image" src="" alt="" />
+      <video id="job-lightbox-video" controls playsinline hidden></video>
+      <model-viewer
+        id="job-lightbox-model-viewer"
+        camera-controls
+        auto-rotate
+        shadow-intensity="0.9"
+        camera-target="0m 0m 0m"
+        camera-orbit="0deg 90deg 8m"
+        environment-image="/media/env_maps/gradient.jpg"
+        style="width: 100%; height: 100%;"
+        hidden
+      ></model-viewer>
+      <figcaption id="job-lightbox-caption"></figcaption>
+    </figure>
+  </div>
+</main>
+
+<script id="job-initial-data" type="application/json"><%- JSON.stringify({ job, galleryItems, cleanupReview }) %></script>
+<script>
+  (() => {
+    const backendMaintenanceActive = <%- JSON.stringify(Boolean(backendMaintenanceActive)) %>;
+    const canvasReservationBlocked = <%- JSON.stringify(Boolean(canvasReservationBlocked)) %>;
+    const canvasReservationMessage = <%- JSON.stringify(canvasReservationMessage || "Canvas session reserved by another user") %>;
+    const canUseCanvasEditor = <%- JSON.stringify(Boolean(canUseCanvasEditor)) %>;
+    const root = document.querySelector("[data-job-id]");
+    const initialNode = document.getElementById("job-initial-data");
+    if (!root || !initialNode) {
+      return;
+    }
+
+    const statusBadge = document.getElementById("job-status-badge");
+    const progressNode = document.getElementById("job-progress");
+    const queuePositionNode = document.getElementById("job-queue-position");
+    const counterNode = document.getElementById("job-counter");
+    const etaNode = document.getElementById("job-eta");
+    const actionsNode = document.getElementById("job-actions");
+    const errorNode = document.getElementById("job-error");
+    const gallerySection = document.getElementById("gallery-section");
+    const galleryCountNode = document.getElementById("gallery-count");
+    const galleryGrid = document.getElementById("gallery-grid");
+    const resultSection = document.getElementById("result-section");
+    const resultJsonNode = document.getElementById("result-json");
+    const metadataModal = document.getElementById("metadata-modal");
+    const metadataOpenButton = document.getElementById("job-metadata-open");
+    const retryModal = document.getElementById("retry-modal");
+    const retryModalForm = document.getElementById("retry-modal-form");
+    const retryModalPrompt = document.getElementById("retry-modal-prompt");
+    const retryModalStatus = document.getElementById("retry-modal-status");
+    const retryStageLabel = document.getElementById("retry-stage-label");
+    const retryPreview = document.getElementById("retry-preview");
+    const retryPreviewCurrentImage = document.getElementById("retry-preview-current-image");
+    const retryPreviewCandidateImage = document.getElementById("retry-preview-candidate-image");
+    const retryPreviewPlaceholder = document.getElementById("retry-preview-placeholder");
+    const retryEditActions = document.getElementById("retry-edit-actions");
+    const retryRunningActions = document.getElementById("retry-running-actions");
+    const retryDecision = document.getElementById("retry-decision");
+    const retryModalCancelRunning = document.getElementById("retry-modal-cancel-running");
+    const retryModalRepeat = document.getElementById("retry-modal-repeat");
+    const retryUseThis = document.getElementById("retry-use-this");
+    const retryCandidateList = document.getElementById("retry-candidate-list");
+    const cleanupReviewModal = document.getElementById("cleanup-review-modal");
+    const cleanupReviewForm = document.getElementById("cleanup-review-form");
+    const cleanupReviewPrompt = document.getElementById("cleanup-review-prompt");
+    const cleanupReviewStatus = document.getElementById("cleanup-review-status");
+    const cleanupReviewStageLabel = document.getElementById("cleanup-review-stage-label");
+    const cleanupReviewSourceImage = document.getElementById("cleanup-review-source-image");
+    const cleanupReviewCandidateImage = document.getElementById("cleanup-review-candidate-image");
+    const cleanupReviewPlaceholder = document.getElementById("cleanup-review-placeholder");
+    const cleanupReviewEditActions = document.getElementById("cleanup-review-edit-actions");
+    const cleanupReviewRunningActions = document.getElementById("cleanup-review-running-actions");
+    const cleanupReviewDecision = document.getElementById("cleanup-review-decision");
+    const cleanupReviewRepeat = document.getElementById("cleanup-review-repeat");
+    const cleanupReviewAccept = document.getElementById("cleanup-review-accept");
+    const cleanupReviewCandidateList = document.getElementById("cleanup-review-candidate-list");
+
+    const lightbox = document.getElementById("job-lightbox");
+    const lightboxImage = document.getElementById("job-lightbox-image");
+    const lightboxVideo = document.getElementById("job-lightbox-video");
+    const lightboxModelViewer = document.getElementById("job-lightbox-model-viewer");
+    const lightboxCaption = document.getElementById("job-lightbox-caption");
+    const galleryTilesByKey = new Map();
+    let activeLightboxKey = "";
+    let activeLightboxMediaType = "";
+
+    let lastPayloadSnapshot = "";
+    let lastActionsSnapshot = "";
+    let lastErrorSnapshot = "";
+    let lastResultSnapshot = "";
+    let requestInFlight = false;
+    let galleryRequestInFlight = false;
+    let galleryActionInFlight = false;
+    let lastGallerySnapshot = "";
+    let galleryHydrated = false;
+    let pendingRetryAction = null;
+    let retryStatusPollTimer = null;
+    let cleanupReviewState = null;
+    let cleanupReviewPollTimer = null;
+    let cleanupReviewAutoOpenedForJobState = "";
+    let currentRenderedJob = null;
+
+    const attachPromptIterateRow = ({
+      promptField,
+      rowId,
+      buttonId,
+      statusId,
+      idleMessage,
+    }) => {
+      if (typeof window.mdsoAttachPromptIteration !== "function" || !promptField) {
+        return;
+      }
+      const hostLabel = promptField.closest("label");
+      if (!hostLabel || hostLabel.querySelector(`#${rowId}`)) {
+        return;
+      }
+
+      const row = document.createElement("div");
+      row.className = "prompt-iterate-row";
+      row.id = rowId;
+
+      const button = document.createElement("button");
+      button.className = "button button-secondary";
+      button.type = "button";
+      button.id = buttonId;
+      button.textContent = "Iterate Prompt";
+
+      const status = document.createElement("small");
+      status.className = "muted";
+      status.id = statusId;
+      status.textContent = idleMessage;
+
+      row.append(button, status);
+      hostLabel.appendChild(row);
+
+      window.mdsoAttachPromptIteration({
+        promptField,
+        button,
+        statusNode: status,
+        idleMessage,
+      });
+    };
+
+    attachPromptIterateRow({
+      promptField: retryModalPrompt,
+      rowId: "retry-modal-prompt-iterate-row",
+      buttonId: "retry-modal-prompt-iterate-button",
+      statusId: "retry-modal-prompt-iterate-status",
+      idleMessage: "Refine retry prompt with LLM before submit.",
+    });
+
+    attachPromptIterateRow({
+      promptField: cleanupReviewPrompt,
+      rowId: "cleanup-review-prompt-iterate-row",
+      buttonId: "cleanup-review-prompt-iterate-button",
+      statusId: "cleanup-review-prompt-iterate-status",
+      idleMessage: "Refine cleanup prompt with LLM before submit.",
+    });
+
+    const parseInitialPayload = () => {
+      try {
+        return JSON.parse(initialNode.textContent || "{}");
+      } catch {
+        return { job: null, galleryItems: [], cleanupReview: null };
+      }
+    };
+
+    const formatRetentionCountdown = (value) => {
+      const expiresAt = new Date(value || "").getTime();
+      if (!Number.isFinite(expiresAt)) {
+        return "Review window";
+      }
+      const remainingMs = Math.max(0, expiresAt - Date.now());
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${minutes}:${String(seconds).padStart(2, "0")} left`;
+    };
+
+    const formatEtaCountdown = (seconds) => {
+      const totalSeconds = Math.max(0, Math.ceil(Number(seconds) || 0));
+      if (totalSeconds <= 0) {
+        return "<1m";
+      }
+      const minutes = Math.floor(totalSeconds / 60);
+      const restSeconds = totalSeconds % 60;
+      if (minutes <= 0) {
+        return `${restSeconds}s`;
+      }
+      return `${minutes}:${String(restSeconds).padStart(2, "0")}`;
+    };
+
+    const resolveJobEta = (job) => {
+      const liveEtaSeconds = Math.max(0, Math.floor(Number(job?.eta?.remainingSeconds) || 0));
+      const estimateSeconds = Math.max(0, Math.floor(Number(job?.metadata?.estimatedRuntimeSeconds) || 0));
+      if (!estimateSeconds) {
+        return "—";
+      }
+      if (job?.status === "queued" || job?.status === "queued_for_review") {
+        if (liveEtaSeconds > 0) {
+          return `~${formatEtaCountdown(liveEtaSeconds)}`;
+        }
+        return `~${formatEtaCountdown(estimateSeconds)}`;
+      }
+      if (job?.status === "running") {
+        if (liveEtaSeconds > 0) {
+          return formatEtaCountdown(liveEtaSeconds);
+        }
+        const startedAt = new Date(job?.startedAt || job?.updatedAt || "").getTime();
+        if (!Number.isFinite(startedAt)) {
+          return `~${formatEtaCountdown(estimateSeconds)}`;
+        }
+        const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        return formatEtaCountdown(Math.max(0, estimateSeconds - elapsedSeconds));
+      }
+      if (job?.status === "completed") {
+        return "Done";
+      }
+      return "—";
+    };
+
+    const createNode = (tagName, className, text) => {
+      const node = document.createElement(tagName);
+      if (className) {
+        node.className = className;
+      }
+      if (typeof text === "string") {
+        node.textContent = text;
+      }
+      return node;
+    };
+
+    const createCommandId = () => {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return `cmd-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    };
+
+    const toErrorDetailsText = (details) => {
+      if (!details) {
+        return "";
+      }
+      if (typeof details === "string") {
+        return details.trim();
+      }
+      if (typeof details === "object") {
+        const detailCode = typeof details.code === "string" ? details.code.trim() : "";
+        const detailMessage = typeof details.message === "string" ? details.message.trim() : "";
+        if (detailCode && detailMessage) {
+          return `${detailCode}: ${detailMessage}`;
+        }
+        if (detailMessage) {
+          return detailMessage;
+        }
+        try {
+          return JSON.stringify(details);
+        } catch {
+          return "";
+        }
+      }
+      return String(details).trim();
+    };
+
+    const buildFetchErrorMessage = (payload, fallbackMessage) => {
+      const baseMessage = String(payload?.error || fallbackMessage || "Request failed.").trim();
+      const detailsText = toErrorDetailsText(payload?.details);
+      return detailsText ? `${baseMessage}\n\n${detailsText}` : baseMessage;
+    };
+
+    async function fetchJsonOrThrow(url, options, fallbackMessage) {
+      const response = await fetch(url, options);
+      if (response.ok) {
+        return response.json();
+      }
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      const message = buildFetchErrorMessage(
+        payload,
+        `${fallbackMessage || "Request failed."} (HTTP ${response.status})`
+      );
+      throw new Error(message);
+    }
+
+    const pathBasename = (value) => {
+      const normalized = String(value || "").replace(/\\/g, "/");
+      const parts = normalized.split("/");
+      return parts[parts.length - 1] || "download.png";
+    };
+
+    const createPostFormButton = (action, label, buttonClass, confirmText) => {
+      const form = createNode("form");
+      form.method = "post";
+      form.action = action;
+      if (confirmText) {
+        form.dataset.confirmText = confirmText;
+      }
+
+      const button = createNode("button", buttonClass, label);
+      button.type = "submit";
+      form.appendChild(button);
+      return form;
+    };
+
+    const createLinkButton = (href, label, className) => {
+      const link = createNode("a", className, label);
+      link.href = href;
+      return link;
+    };
+
+    const createActionMenu = (items = []) => {
+      const menu = createNode("details", "action-menu");
+      const summary = createNode("summary", "action-menu-trigger", "⋯");
+      summary.setAttribute("aria-label", "Open image actions");
+      const panel = createNode("div", "action-menu-panel");
+      items.filter(Boolean).forEach((item) => panel.appendChild(item));
+      menu.appendChild(summary);
+      menu.appendChild(panel);
+      return menu;
+    };
+
+    const createRetryButton = (action, prompt, pendingRetry) => {
+      const button = createNode("button", "button-link action-menu-link");
+      button.type = "button";
+      button.textContent = pendingRetry ? "Review Retry" : "Retry";
+      button.dataset.retryAction = action;
+      button.dataset.retryPrompt = prompt || "";
+      button.dataset.retryPending = pendingRetry ? "1" : "0";
+      if (canvasReservationBlocked) {
+        button.disabled = true;
+        button.title = canvasReservationMessage;
+      }
+      return button;
+    };
+
+    function closeLightbox() {
+      activeLightboxKey = "";
+      activeLightboxMediaType = "";
+      lightbox.hidden = true;
+      lightboxImage.src = "";
+      lightboxImage.alt = "";
+      lightboxImage.hidden = false;
+      lightboxVideo.pause();
+      lightboxVideo.removeAttribute("src");
+      lightboxVideo.load();
+      lightboxVideo.hidden = true;
+      if (lightboxModelViewer) {
+        lightboxModelViewer.removeAttribute("src");
+        lightboxModelViewer.hidden = true;
+      }
+      lightboxCaption.textContent = "";
+      document.body.style.overflow = "";
+    }
+
+    function openLightbox(src, caption, mediaType = "image", key = "") {
+      activeLightboxKey = String(key || "");
+      activeLightboxMediaType = String(mediaType || "image");
+      if (mediaType === "video") {
+        lightboxImage.hidden = true;
+        if (lightboxModelViewer) {
+          lightboxModelViewer.hidden = true;
+          lightboxModelViewer.removeAttribute("src");
+        }
+        lightboxVideo.hidden = false;
+        lightboxVideo.src = src || "";
+        lightboxVideo.play().catch(() => {});
+      } else if (mediaType === "3d") {
+        lightboxVideo.pause();
+        lightboxVideo.removeAttribute("src");
+        lightboxVideo.load();
+        lightboxVideo.hidden = true;
+        lightboxImage.hidden = true;
+        if (lightboxModelViewer) {
+          lightboxModelViewer.hidden = false;
+          lightboxModelViewer.setAttribute("src", src || "");
+        }
+      } else {
+        lightboxVideo.pause();
+        lightboxVideo.removeAttribute("src");
+        lightboxVideo.load();
+        lightboxVideo.hidden = true;
+        if (lightboxModelViewer) {
+          lightboxModelViewer.hidden = true;
+          lightboxModelViewer.removeAttribute("src");
+        }
+        lightboxImage.hidden = false;
+        lightboxImage.src = src || "";
+        lightboxImage.alt = caption || "Generated image";
+      }
+      lightboxCaption.textContent = caption || "";
+      lightbox.hidden = false;
+      document.body.style.overflow = "hidden";
+    }
+
+    const getRetrySelectedPath = () =>
+      String(retryModal.dataset.selectedCandidatePath || "").trim();
+
+    const getRetrySelectedPaths = () => {
+      const selectedPath = getRetrySelectedPath();
+      return selectedPath ? [selectedPath] : [];
+    };
+
+    const getActiveRetryCandidatePath = () =>
+      String(retryModal.dataset.activeCandidatePath || "").trim();
+
+    function getRetryCandidateByPath(candidatePath) {
+      const normalizedPath = String(candidatePath || "").trim();
+      const candidates = Array.isArray(pendingRetryAction?.candidates) ? pendingRetryAction.candidates : [];
+      return candidates.find((candidate) => String(candidate?.fileName || "").trim() === normalizedPath) || null;
+    }
+
+    function setActiveRetryCandidate(candidatePath) {
+      const candidate = getRetryCandidateByPath(candidatePath);
+      retryModal.dataset.activeCandidatePath = candidate?.fileName || "";
+      retryModal.dataset.selectedCandidatePath = candidate?.fileName || "";
+      pendingRetryAction.candidate = candidate || null;
+      pendingRetryAction.selectedCandidatePaths = candidate?.fileName ? [candidate.fileName] : [];
+      setRetryPreviewImages({
+        currentUrl: pendingRetryAction?.original?.url || pendingRetryAction?.currentImageUrl || "",
+        candidateUrl: candidate?.url || "",
+      });
+      renderRetryCandidateList();
+    }
+
+    function syncRetryCandidateState() {
+      const candidates = Array.isArray(pendingRetryAction?.candidates) ? pendingRetryAction.candidates : [];
+      if (!candidates.length) {
+        delete retryModal.dataset.activeCandidatePath;
+        delete retryModal.dataset.selectedCandidatePath;
+        if (pendingRetryAction) {
+          pendingRetryAction.candidate = null;
+          pendingRetryAction.selectedCandidatePaths = [];
+        }
+        return null;
+      }
+
+      let activePath = getActiveRetryCandidatePath();
+      let candidate = getRetryCandidateByPath(activePath);
+      if (!candidate) {
+        candidate = pendingRetryAction?.candidate || null;
+      }
+      if (!candidate?.fileName) {
+        candidate = candidates[0] || null;
+      }
+
+      activePath = String(candidate?.fileName || "").trim();
+      retryModal.dataset.activeCandidatePath = activePath;
+      retryModal.dataset.selectedCandidatePath = activePath;
+      pendingRetryAction.candidate = candidate || null;
+      pendingRetryAction.selectedCandidatePaths = activePath ? [activePath] : [];
+
+      setRetryPreviewImages({
+        currentUrl: pendingRetryAction?.original?.url || pendingRetryAction?.currentImageUrl || "",
+        candidateUrl: candidate?.url || "",
+      });
+
+      return candidate;
+    }
+
+    const getCleanupReviewCandidates = () =>
+      Array.isArray(cleanupReviewState?.candidates) ? cleanupReviewState.candidates : [];
+
+    const getActiveCleanupCandidatePath = () =>
+      String(cleanupReviewModal.dataset.activeCandidatePath || "").trim();
+
+    const getActiveCleanupCandidateId = () =>
+      String(cleanupReviewModal.dataset.activeCandidateId || "").trim();
+
+    const getCleanupCandidateByIdOrPath = (candidateId, candidatePath) => {
+      const normalizedId = String(candidateId || "").trim();
+      const normalizedPath = String(candidatePath || "").trim();
+      const candidates = getCleanupReviewCandidates();
+      if (normalizedId) {
+        const byId = candidates.find((candidate) => String(candidate?.candidateId || "").trim() === normalizedId);
+        if (byId) {
+          return byId;
+        }
+      }
+      if (normalizedPath) {
+        const byPath = candidates.find((candidate) => String(candidate?.fileName || "").trim() === normalizedPath);
+        if (byPath) {
+          return byPath;
+        }
+      }
+      return null;
+    };
+
+    const getActiveCleanupCandidate = () =>
+      getCleanupCandidateByIdOrPath(getActiveCleanupCandidateId(), getActiveCleanupCandidatePath());
+
+    function syncRetryDecisionButtons() {
+      const hasSelected = Boolean(getRetrySelectedPath());
+      if (retryUseThis) {
+        retryUseThis.disabled = !hasSelected || galleryActionInFlight;
+      }
+    }
+
+    function syncCleanupDecisionButtons() {
+      if (cleanupReviewAccept) {
+        cleanupReviewAccept.disabled = !getActiveCleanupCandidate() || galleryActionInFlight;
+      }
+    }
+
+    function closeRetryModal() {
+      if (retryStatusPollTimer) {
+        clearTimeout(retryStatusPollTimer);
+        retryStatusPollTimer = null;
+      }
+      retryModal.hidden = true;
+      pendingRetryAction = null;
+      delete retryModal.dataset.activeCandidatePath;
+      delete retryModal.dataset.selectedCandidatePath;
+      retryModalForm.reset();
+      setRetryModalMode("editing");
+      setRetryPreviewImages({ currentUrl: "", candidateUrl: "" });
+      retryModalStatus.hidden = true;
+      retryModalStatus.textContent = "";
+      retryModalStatus.className = "notice";
+      if (retryCandidateList) {
+        retryCandidateList.textContent = "";
+      }
+      document.body.style.overflow = "";
+    }
+
+    function closeCleanupReviewModal() {
+      if (cleanupReviewPollTimer) {
+        clearTimeout(cleanupReviewPollTimer);
+        cleanupReviewPollTimer = null;
+      }
+      cleanupReviewModal.hidden = true;
+      cleanupReviewStatus.hidden = true;
+      cleanupReviewStatus.textContent = "";
+      cleanupReviewStatus.className = "notice";
+      delete cleanupReviewModal.dataset.activeCandidateId;
+      delete cleanupReviewModal.dataset.activeCandidatePath;
+      if (cleanupReviewCandidateList) {
+        cleanupReviewCandidateList.textContent = "";
+      }
+      if (metadataModal.hidden && retryModal.hidden) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    function openMetadataModal() {
+      metadataModal.hidden = false;
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeMetadataModal() {
+      metadataModal.hidden = true;
+      if (retryModal.hidden && cleanupReviewModal.hidden) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    function setRetryModalMode(mode) {
+      const normalized = String(mode || "editing");
+      const isEditing = normalized === "editing";
+      const isRunning = normalized === "running";
+      const isDecision = normalized === "decision";
+
+      retryModal.dataset.mode = normalized;
+      retryModalForm.hidden = isRunning;
+      retryEditActions.hidden = !isEditing;
+      retryRunningActions.hidden = !isRunning;
+      retryDecision.hidden = !isDecision;
+      retryModalCancelRunning.hidden = !isRunning;
+
+      if (isEditing) {
+        retryStageLabel.textContent = "Editing prompt";
+      } else if (isRunning) {
+        retryStageLabel.textContent = "Generating candidate";
+      } else {
+        retryStageLabel.textContent = "Review candidate";
+      }
+    }
+
+    function setRetryPreviewImages({ currentUrl = "", candidateUrl = "" } = {}) {
+      retryPreviewCurrentImage.src = currentUrl || "";
+      retryPreviewCurrentImage.alt = currentUrl ? "Current image" : "";
+
+      const hasCandidate = Boolean(candidateUrl);
+      retryPreviewCandidateImage.src = hasCandidate ? candidateUrl : "";
+      retryPreviewCandidateImage.alt = hasCandidate ? "Retry candidate" : "";
+      retryPreviewCandidateImage.hidden = !hasCandidate;
+      retryPreviewPlaceholder.hidden = hasCandidate;
+      syncRetryDecisionButtons();
+    }
+
+    function setRetryModalStatus(message, tone = "") {
+      if (!message) {
+        retryModalStatus.hidden = true;
+        retryModalStatus.textContent = "";
+        retryModalStatus.className = "notice";
+        return;
+      }
+      retryModalStatus.hidden = false;
+      retryModalStatus.textContent = message;
+      retryModalStatus.className = tone ? `notice ${tone}` : "notice";
+    }
+
+    function applyRetryReadyPayload(payload, currentImageFallback = "") {
+      pendingRetryAction.original = payload?.original || null;
+      pendingRetryAction.candidate = payload?.candidate || null;
+      pendingRetryAction.candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
+      retryModal.dataset.activeCandidatePath =
+        payload?.candidate?.fileName || payload?.candidates?.[0]?.fileName || "";
+      retryModal.dataset.selectedCandidatePath = retryModal.dataset.activeCandidatePath || "";
+      pendingRetryAction.selectedCandidatePaths = retryModal.dataset.selectedCandidatePath
+        ? [retryModal.dataset.selectedCandidatePath]
+        : [];
+      syncRetryCandidateState();
+      setRetryPreviewImages({
+        currentUrl: payload?.original?.url || currentImageFallback || pendingRetryAction.currentImageUrl || "",
+        candidateUrl:
+          pendingRetryAction?.candidate?.url ||
+          payload?.candidate?.url ||
+          payload?.candidates?.[0]?.url ||
+          "",
+      });
+      renderRetryCandidateList();
+      retryPreview.hidden = false;
+      setRetryModalMode("decision");
+      setRetryModalStatus("", "");
+    }
+
+    function beginRetryGeneration() {
+      if (retryStatusPollTimer) {
+        clearTimeout(retryStatusPollTimer);
+        retryStatusPollTimer = null;
+      }
+      delete retryModal.dataset.activeCandidatePath;
+      delete retryModal.dataset.selectedCandidatePath;
+      pendingRetryAction.candidate = null;
+      pendingRetryAction.selectedCandidatePaths = [];
+      setRetryPreviewImages({
+        currentUrl: pendingRetryAction.original?.url || pendingRetryAction.currentImageUrl || "",
+        candidateUrl: "",
+      });
+      renderRetryCandidateList();
+      retryPreview.hidden = false;
+      setRetryModalMode("running");
+      setRetryModalStatus("Retry in progress...", "");
+    }
+
+    function selectRetryCandidate(candidatePath) {
+      const normalizedPath = String(candidatePath || "").trim();
+      if (!normalizedPath) {
+        return;
+      }
+      setActiveRetryCandidate(normalizedPath);
+    }
+
+    function setCleanupReviewMode(mode) {
+      const normalized = String(mode || "editing");
+      const isEditing = normalized === "editing";
+      const isRunning = normalized === "running";
+      const isDecision = normalized === "decision";
+
+      cleanupReviewModal.dataset.mode = normalized;
+      cleanupReviewForm.hidden = isRunning;
+      cleanupReviewEditActions.hidden = !isEditing;
+      cleanupReviewRunningActions.hidden = !isRunning;
+      cleanupReviewDecision.hidden = !isDecision;
+
+      if (isEditing) {
+        cleanupReviewStageLabel.textContent = "Review cleanup";
+      } else if (isRunning) {
+        cleanupReviewStageLabel.textContent = "Generating cleanup";
+      } else {
+        cleanupReviewStageLabel.textContent = "Approve cleanup";
+      }
+    }
+
+    function setCleanupReviewStatus(message, tone = "") {
+      if (!message) {
+        cleanupReviewStatus.hidden = true;
+        cleanupReviewStatus.textContent = "";
+        cleanupReviewStatus.className = "notice";
+        return;
+      }
+      cleanupReviewStatus.hidden = false;
+      cleanupReviewStatus.textContent = message;
+      cleanupReviewStatus.className = tone ? `notice ${tone}` : "notice";
+    }
+
+    function setCleanupReviewImages({ sourceUrl = "", candidateUrl = "" } = {}) {
+      cleanupReviewSourceImage.src = sourceUrl || "";
+      cleanupReviewSourceImage.alt = sourceUrl ? "Source image" : "";
+
+      const hasCandidate = Boolean(candidateUrl);
+      cleanupReviewCandidateImage.src = hasCandidate ? candidateUrl : "";
+      cleanupReviewCandidateImage.alt = hasCandidate ? "Cleanup candidate" : "";
+      cleanupReviewCandidateImage.hidden = !hasCandidate;
+      cleanupReviewPlaceholder.hidden = hasCandidate;
+      syncCleanupDecisionButtons();
+    }
+
+    function renderRetryCandidateList() {
+      if (!retryCandidateList) {
+        return;
+      }
+
+      retryCandidateList.textContent = "";
+      const candidates = Array.isArray(pendingRetryAction?.candidates) ? pendingRetryAction.candidates : [];
+      if (!candidates.length) {
+        retryCandidateList.appendChild(createNode("p", "muted", "No retry candidates stored yet."));
+        delete retryModal.dataset.activeCandidatePath;
+        delete retryModal.dataset.selectedCandidatePath;
+        syncRetryDecisionButtons();
+        return;
+      }
+
+      let activePath =
+        getRetrySelectedPath() ||
+        getActiveRetryCandidatePath() ||
+        String(pendingRetryAction?.candidate?.fileName || "");
+      if (!activePath && retryModal.dataset.mode !== "running") {
+        activePath = String(candidates[0]?.fileName || "");
+      }
+      retryModal.dataset.selectedCandidatePath = activePath;
+      retryModal.dataset.activeCandidatePath = activePath;
+      pendingRetryAction.selectedCandidatePaths = activePath ? [activePath] : [];
+      pendingRetryAction.candidate = getRetryCandidateByPath(activePath) || candidates[0] || null;
+      syncRetryCandidateState();
+      candidates.forEach((candidate, index) => {
+        const card = createNode("label", "candidate-card");
+        if (candidate.fileName === activePath) {
+          card.classList.add("is-active");
+        }
+
+        const selector = createNode("div", "candidate-selector");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "retry-candidate";
+        radio.value = candidate.fileName || "";
+        radio.checked = candidate.fileName === activePath;
+        radio.addEventListener("change", () => {
+          selectRetryCandidate(candidate.fileName || "");
+        });
+        selector.appendChild(radio);
+
+        const zoomButton = createNode("button", "button-link", "Zoom");
+        zoomButton.type = "button";
+        zoomButton.addEventListener("click", (event) => {
+          event.preventDefault();
+          openLightbox(candidate.url || "", candidate.prompt || `Retry candidate ${index + 1}`);
+        });
+        selector.appendChild(zoomButton);
+
+        const image = createNode("img", "candidate-card-image");
+        image.src = candidate.previewUrl || candidate.url || "";
+        image.alt = candidate.prompt || `Retry candidate ${index + 1}`;
+        image.loading = "lazy";
+        image.addEventListener("click", () => {
+          selectRetryCandidate(candidate.fileName || "");
+          openLightbox(candidate.url || "", candidate.prompt || `Retry candidate ${index + 1}`);
+        });
+
+        const meta = createNode("div", "candidate-card-meta");
+        meta.appendChild(createNode("strong", "", `Candidate ${index + 1}`));
+        meta.appendChild(createNode("span", "", candidate.prompt || "Retry candidate"));
+        meta.addEventListener("click", () => {
+          selectRetryCandidate(candidate.fileName || "");
+        });
+
+        card.addEventListener("click", (event) => {
+          if (event.target.closest("input,button")) {
+            return;
+          }
+          selectRetryCandidate(candidate.fileName || "");
+        });
+
+        card.appendChild(selector);
+        card.appendChild(image);
+        card.appendChild(meta);
+        retryCandidateList.appendChild(card);
+      });
+
+      syncRetryDecisionButtons();
+    }
+
+    function renderCleanupCandidateList() {
+      if (!cleanupReviewCandidateList) {
+        return;
+      }
+
+      cleanupReviewCandidateList.textContent = "";
+      const candidates = getCleanupReviewCandidates();
+      if (!candidates.length) {
+        cleanupReviewCandidateList.appendChild(createNode("p", "muted", "No cleanup candidates stored yet."));
+        syncCleanupDecisionButtons();
+        return;
+      }
+
+      let activeCandidate =
+        getCleanupCandidateByIdOrPath(
+          getActiveCleanupCandidateId(),
+          getActiveCleanupCandidatePath()
+        ) ||
+        getCleanupCandidateByIdOrPath(
+          cleanupReviewState?.candidate?.candidateId,
+          cleanupReviewState?.candidate?.fileName
+        ) ||
+        candidates[0] ||
+        null;
+      const activePath = String(activeCandidate?.fileName || "").trim();
+      const activeId = String(activeCandidate?.candidateId || "").trim();
+      cleanupReviewModal.dataset.activeCandidatePath = activePath;
+      cleanupReviewModal.dataset.activeCandidateId = activeId;
+      cleanupReviewState = {
+        ...(cleanupReviewState || {}),
+        candidate: activeCandidate,
+      };
+
+      candidates.forEach((candidate, index) => {
+        const card = createNode("label", "candidate-card");
+        const candidatePath = String(candidate.fileName || "");
+        const candidateId = String(candidate.candidateId || "");
+        const isActive =
+          (candidateId && candidateId === activeId) ||
+          (!candidateId && candidatePath && candidatePath === activePath);
+        if (isActive) {
+          card.classList.add("is-active");
+        }
+
+        const selector = createNode("div", "candidate-selector");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "cleanup-review-candidate";
+        radio.value = candidatePath;
+        radio.checked = isActive;
+        radio.addEventListener("change", () => {
+          cleanupReviewModal.dataset.activeCandidatePath = candidatePath;
+          cleanupReviewModal.dataset.activeCandidateId = candidateId;
+          cleanupReviewState = {
+            ...(cleanupReviewState || {}),
+            candidate,
+          };
+          setCleanupReviewImages({
+            sourceUrl: cleanupReviewState?.source?.url || "",
+            candidateUrl: candidate.url || "",
+          });
+          renderCleanupCandidateList();
+        });
+        selector.appendChild(radio);
+
+        const zoomButton = createNode("button", "button-link", "Zoom");
+        zoomButton.type = "button";
+        zoomButton.addEventListener("click", (event) => {
+          event.preventDefault();
+          openLightbox(candidate.url || "", candidate.prompt || `Cleanup candidate ${index + 1}`);
+        });
+        selector.appendChild(zoomButton);
+
+        const image = createNode("img", "candidate-card-image");
+        image.src = candidate.previewUrl || candidate.url || "";
+        image.alt = candidate.prompt || `Cleanup candidate ${index + 1}`;
+        image.loading = "lazy";
+        image.addEventListener("click", () => {
+          cleanupReviewModal.dataset.activeCandidatePath = candidatePath;
+          cleanupReviewModal.dataset.activeCandidateId = candidateId;
+          cleanupReviewState = {
+            ...(cleanupReviewState || {}),
+            candidate,
+          };
+          setCleanupReviewImages({
+            sourceUrl: cleanupReviewState?.source?.url || "",
+            candidateUrl: candidate.url || "",
+          });
+          renderCleanupCandidateList();
+          openLightbox(candidate.url || "", candidate.prompt || `Cleanup candidate ${index + 1}`);
+        });
+
+        const meta = createNode("div", "candidate-card-meta");
+        meta.appendChild(createNode("strong", "", `Candidate ${index + 1}`));
+        meta.appendChild(createNode("span", "", candidate.prompt || "Cleanup candidate"));
+        meta.addEventListener("click", () => {
+          cleanupReviewModal.dataset.activeCandidatePath = candidatePath;
+          cleanupReviewModal.dataset.activeCandidateId = candidateId;
+          cleanupReviewState = {
+            ...(cleanupReviewState || {}),
+            candidate,
+          };
+          setCleanupReviewImages({
+            sourceUrl: cleanupReviewState?.source?.url || "",
+            candidateUrl: candidate.url || "",
+          });
+          renderCleanupCandidateList();
+        });
+
+        card.addEventListener("click", (event) => {
+          if (event.target.closest("input,button")) {
+            return;
+          }
+          cleanupReviewModal.dataset.activeCandidatePath = candidatePath;
+          cleanupReviewModal.dataset.activeCandidateId = candidateId;
+          cleanupReviewState = {
+            ...(cleanupReviewState || {}),
+            candidate,
+          };
+          setCleanupReviewImages({
+            sourceUrl: cleanupReviewState?.source?.url || "",
+            candidateUrl: candidate.url || "",
+          });
+          renderCleanupCandidateList();
+        });
+
+        card.appendChild(selector);
+        card.appendChild(image);
+        card.appendChild(meta);
+        cleanupReviewCandidateList.appendChild(card);
+      });
+
+      syncCleanupDecisionButtons();
+    }
+
+    function openCleanupReviewModal(review) {
+      cleanupReviewState = review || cleanupReviewState || null;
+      cleanupReviewPrompt.value = cleanupReviewState?.prompt || "";
+      cleanupReviewModal.dataset.activeCandidatePath = cleanupReviewState?.candidate?.fileName || "";
+      cleanupReviewModal.dataset.activeCandidateId = cleanupReviewState?.candidate?.candidateId || "";
+      setCleanupReviewImages({
+        sourceUrl: cleanupReviewState?.source?.url || "",
+        candidateUrl: cleanupReviewState?.candidate?.url || "",
+      });
+      renderCleanupCandidateList();
+
+      if (cleanupReviewState?.status === "running") {
+        setCleanupReviewMode("running");
+        setCleanupReviewStatus("Cleanup generation in progress...", "");
+      } else if (cleanupReviewState?.candidate?.url) {
+        setCleanupReviewMode("decision");
+        setCleanupReviewStatus("", "");
+      } else {
+        setCleanupReviewMode("editing");
+        setCleanupReviewStatus("", "");
+      }
+
+      cleanupReviewModal.hidden = false;
+      document.body.style.overflow = "hidden";
+    }
+
+    async function fetchCleanupReviewStatus() {
+      return fetchJsonOrThrow(`/jobs/${root.dataset.jobId}/cleanup-review/status`, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "X-Requested-With": "fetch",
+        },
+      }, "Cleanup review status check failed.");
+    }
+
+    async function requestCleanupReviewGeneration() {
+      setCleanupReviewMode("running");
+      setCleanupReviewStatus("Cleanup generation in progress...", "");
+      return fetchJsonOrThrow(`/jobs/${root.dataset.jobId}/cleanup-review`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "fetch",
+        },
+        body: JSON.stringify({
+          prompt: String(cleanupReviewPrompt.value || "").trim(),
+          commandId: createCommandId(),
+        }),
+      }, "Cleanup generation failed.");
+    }
+
+    async function acceptCleanupReviewCandidate() {
+      const candidate = getActiveCleanupCandidate();
+      if (!candidate) {
+        throw new Error("No cleanup candidate selected.");
+      }
+      return fetchJsonOrThrow(`/jobs/${root.dataset.jobId}/cleanup-review/accept`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "fetch",
+        },
+        body: JSON.stringify({
+          candidateId: String(candidate.candidateId || "").trim(),
+          candidatePath: String(candidate.fileName || "").trim(),
+          commandId: createCommandId(),
+        }),
+      }, "Failed to accept cleanup result.");
+    }
+
+    function formatCleanupError(error, fallbackMessage) {
+      const message = String(error?.message || "").trim();
+      return message || fallbackMessage;
+    }
+
+    function startCleanupReviewPollLoop() {
+      scheduleCleanupReviewPoll();
+    }
+
+    function scheduleCleanupReviewPoll() {
+      if (cleanupReviewPollTimer) {
+        clearTimeout(cleanupReviewPollTimer);
+      }
+      cleanupReviewPollTimer = setTimeout(async () => {
+        cleanupReviewPollTimer = null;
+        try {
+          const payload = await fetchCleanupReviewStatus();
+          cleanupReviewState = payload || null;
+          if (payload?.status === "running") {
+            openCleanupReviewModal(payload);
+            scheduleCleanupReviewPoll();
+            return;
+          }
+          if (payload?.status === "ready" && payload?.candidate?.url) {
+            galleryActionInFlight = false;
+            openCleanupReviewModal(payload);
+            return;
+          }
+          if (payload?.status === "failed" || payload?.status === "canceled") {
+            galleryActionInFlight = false;
+            openCleanupReviewModal(payload);
+            setCleanupReviewMode("editing");
+            setCleanupReviewStatus(buildRetryErrorMessage(payload, "Cleanup generation failed."), "error");
+            return;
+          }
+          galleryActionInFlight = false;
+        } catch (error) {
+          galleryActionInFlight = false;
+          console.error(error);
+          setCleanupReviewStatus("Cleanup review status check failed.", "error");
+        }
+      }, 1800);
+    }
+
+    function buildRetryErrorMessage(payload, fallbackMessage) {
+      const message = String(payload?.error || fallbackMessage || "Retry failed.").trim();
+      const details =
+        typeof payload?.details === "string"
+          ? payload.details.trim()
+          : payload?.details
+            ? JSON.stringify(payload.details, null, 2)
+            : "";
+      return details ? `${message}\n\n${details}` : message;
+    }
+
+    function openRetryModal(action, prompt, tile, currentImageUrl, pending = false) {
+      const parsedActionUrl = new URL(action, window.location.origin);
+      pendingRetryAction = {
+        action,
+        tile,
+        currentImageUrl: currentImageUrl || "",
+        originalPath: String(parsedActionUrl.searchParams.get("path") || "").trim(),
+        statusPath: action.replace("/images/retry?", "/images/retry/status?"),
+        cancelPath: action.replace("/images/retry?", "/images/retry/cancel?"),
+        pending,
+        candidates: [],
+        original: null,
+        candidate: null,
+        selectedCandidatePaths: [],
+      };
+      delete retryModal.dataset.activeCandidatePath;
+      delete retryModal.dataset.selectedCandidatePath;
+      retryModalPrompt.value = prompt || "";
+      setRetryModalMode("editing");
+      retryPreview.hidden = false;
+      setRetryPreviewImages({ currentUrl: currentImageUrl || "", candidateUrl: "" });
+      renderRetryCandidateList();
+      setRetryModalStatus("", "");
+      retryModal.hidden = false;
+      document.body.style.overflow = "hidden";
+      requestAnimationFrame(() => {
+        retryModalPrompt.focus();
+        retryModalPrompt.select();
+      });
+    }
+
+    async function fetchRetryStatus() {
+      if (!pendingRetryAction?.statusPath) {
+        return null;
+      }
+      const response = await fetch(pendingRetryAction.statusPath, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "X-Requested-With": "fetch",
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`Retry status failed with status ${response.status}.`);
+      }
+      return response.json();
+    }
+
+    function scheduleRetryStatusPoll() {
+      if (retryStatusPollTimer) {
+        clearTimeout(retryStatusPollTimer);
+      }
+      retryStatusPollTimer = setTimeout(async () => {
+        retryStatusPollTimer = null;
+        try {
+          const payload = await fetchRetryStatus();
+          if (payload?.status === "running") {
+            beginRetryGeneration();
+            scheduleRetryStatusPoll();
+            return;
+          }
+          if (payload?.status === "ready" && payload?.candidate?.url) {
+            applyRetryReadyPayload(payload, pendingRetryAction.currentImageUrl || "");
+            void refresh({ force: true });
+            if (pendingRetryAction?.tile) {
+              setTileBusy(pendingRetryAction.tile, false);
+            }
+            galleryActionInFlight = false;
+            return;
+          }
+          if (payload?.status === "failed" || payload?.status === "canceled") {
+            retryModalCancelRunning.hidden = true;
+            setRetryModalStatus(buildRetryErrorMessage(payload, "Retry failed."), "error");
+            if (pendingRetryAction?.tile) {
+              setTileBusy(pendingRetryAction.tile, false);
+            }
+            galleryActionInFlight = false;
+            return;
+          }
+        } catch (error) {
+          console.error(error);
+          setRetryModalStatus("Retry status check failed.", "error");
+          if (pendingRetryAction?.tile) {
+            setTileBusy(pendingRetryAction.tile, false);
+          }
+          galleryActionInFlight = false;
+          return;
+        }
+      }, 1800);
+    }
+
+    const toAbsoluteUrl = (value) => {
+      try {
+        return new URL(String(value || ""), window.location.origin).toString();
+      } catch {
+        return String(value || "");
+      }
+    };
+
+    const renderStatus = (job) => {
+      statusBadge.className = `status status-${job.status || "queued"}`;
+      statusBadge.textContent = job.status || "queued";
+      progressNode.textContent = job.progress?.message || "-";
+      queuePositionNode.textContent =
+        (job.status === "queued" || job.status === "queued_for_review") && Number.isInteger(job.queuePosition)
+          ? `#${job.queuePosition}`
+          : job.status === "retained"
+            ? formatRetentionCountdown(job.retentionExpiresAt)
+          : job.status === "running"
+            ? "Running"
+            : "—";
+      counterNode.textContent = `${job.progress?.current || 0} / ${job.progress?.total || 0}`;
+      etaNode.textContent = resolveJobEta(job);
+    };
+
+    const buildActionsSnapshot = (job) =>
+      JSON.stringify({
+        id: job.id,
+        canDownload:
+          job.status !== "running" &&
+          job.status !== "queued" &&
+          job.status !== "queued_for_review" &&
+          job.status !== "awaiting_cleanup_review",
+        canDownloadPrimaryAsset:
+          (job.type === "i23d" || job.type === "t23d") &&
+          job.status !== "running" &&
+          job.status !== "queued" &&
+          job.status !== "queued_for_review" &&
+          Boolean(job.result?.assetRelativePath),
+        canReviewCleanup: job.status === "awaiting_cleanup_review",
+        canCancel:
+          (job.status === "running" || job.status === "queued" || job.status === "queued_for_review") &&
+          (job.type === "generate-batch" || job.type === "expand" || job.type === "i2v" || job.type === "i2v-scenary" || job.type === "i23d" || job.type === "t23d"),
+        canRequestReviewSession:
+          job.status === "completed" &&
+          job.type === "expand" &&
+          !job.isArchived,
+        canRelease: job.status === "retained" && job.type === "expand",
+        canResume:
+          (job.status === "failed" || job.status === "canceled") &&
+          (
+            job.type === "generate-batch" ||
+            job.type === "expand" ||
+            job.type === "i2v" ||
+            job.type === "i2v-scenary" ||
+            job.type === "i23d" ||
+            job.type === "t23d"
+          ),
+        canReuse:
+          job.status !== "running" &&
+          job.status !== "queued" &&
+          job.status !== "queued_for_review" &&
+          (
+            job.type === "generate-solo" ||
+            job.type === "generate-batch" ||
+            job.type === "expand" ||
+            job.type === "i2v" ||
+            job.type === "i2v-scenary" ||
+            job.type === "i23d" ||
+            job.type === "t23d"
+          ),
+        canDelete: job.status === "retained" || job.status === "completed",
+        canNuke:
+          job.status === "running" ||
+          job.status === "queued" ||
+          job.status === "queued_for_review" ||
+          job.status === "retained" ||
+          job.status === "awaiting_cleanup_review" ||
+          job.status === "failed" ||
+          job.status === "canceled",
+        type: job.type,
+      });
+
+    const renderActions = (job) => {
+      const snapshot = buildActionsSnapshot(job);
+      if (snapshot === lastActionsSnapshot) {
+        return;
+      }
+      lastActionsSnapshot = snapshot;
+      actionsNode.textContent = "";
+
+      if (
+        job.status !== "running" &&
+        job.status !== "queued" &&
+        job.status !== "awaiting_cleanup_review"
+      ) {
+        const paragraph = createNode("p");
+        const link = createNode("a", "button", "Download ZIP");
+        link.href = `/jobs/${job.id}/download`;
+        paragraph.appendChild(link);
+        actionsNode.appendChild(paragraph);
+      }
+
+      if (
+        job.status !== "running" &&
+        job.status !== "queued" &&
+        job.status !== "queued_for_review" &&
+        (
+          job.type === "generate-solo" ||
+          job.type === "generate-batch" ||
+          job.type === "expand" ||
+          job.type === "i2v" ||
+          job.type === "i2v-scenary" ||
+          job.type === "i23d" ||
+          job.type === "t23d"
+        )
+      ) {
+        const paragraph = createNode("p");
+        const link = createNode("a", "button button-secondary", "Reuse Settings");
+        link.href = `/jobs/${job.id}/reuse`;
+        paragraph.appendChild(link);
+        actionsNode.appendChild(paragraph);
+      }
+
+      if (
+        (job.type === "i23d" || job.type === "t23d") &&
+        job.result?.assetRelativePath &&
+        job.status !== "running" &&
+        job.status !== "queued" &&
+        job.status !== "queued_for_review"
+      ) {
+        const paragraph = createNode("p");
+        const link = createNode("a", "button button-secondary", "Download GLB");
+        link.href = `/jobs/${job.id}/assets?path=${encodeURIComponent(job.result.assetRelativePath)}`;
+        link.setAttribute("download", pathBasename(job.result.assetRelativePath || "model.glb"));
+        paragraph.appendChild(link);
+        actionsNode.appendChild(paragraph);
+      }
+
+      if (
+        (job.status === "running" || job.status === "queued" || job.status === "queued_for_review") &&
+        (job.type === "generate-batch" || job.type === "expand" || job.type === "i2v" || job.type === "i2v-scenary" || job.type === "i23d" || job.type === "t23d")
+      ) {
+        actionsNode.appendChild(
+          createPostFormButton(
+            `/jobs/${job.id}/cancel`,
+            job.status === "queued_for_review"
+              ? "Cancel Review Request"
+              : job.status === "queued"
+                ? "Cancel Queued Job"
+                : "Cancel Job",
+            "button button-secondary",
+            job.status === "queued_for_review"
+              ? "Cancel this queued review session request?"
+              : job.status === "queued"
+              ? "Cancel this queued job?"
+              : "Cancel this running job?"
+          )
+        );
+      }
+
+      if (job.status === "completed" && job.type === "expand" && !job.isArchived) {
+        if (backendMaintenanceActive || canvasReservationBlocked) {
+          const wrapper = createNode("span");
+          wrapper.title = backendMaintenanceActive ? "Maintenance Mode active" : canvasReservationMessage;
+          const button = createNode("button", "button button-secondary", "Request Retry Session");
+          button.type = "button";
+          button.disabled = true;
+          wrapper.appendChild(button);
+          actionsNode.appendChild(wrapper);
+        } else {
+          actionsNode.appendChild(
+            createPostFormButton(
+              `/jobs/${job.id}/request-review`,
+              "Request Retry Session",
+              "button button-secondary",
+              "Queue this completed job for an exclusive retry review window?"
+            )
+          );
+        }
+      }
+
+      if (job.status === "retained" && job.type === "expand") {
+        actionsNode.appendChild(
+          createPostFormButton(
+            `/jobs/${job.id}/release`,
+            "Finish Review And Release Queue",
+            "button button-secondary",
+            "Close the review window and release the queue for the next job?"
+          )
+        );
+      }
+
+      if (job.status === "awaiting_cleanup_review" && job.type === "expand") {
+        const button = createNode("button", "button", "Review Cleanup");
+        button.type = "button";
+        button.dataset.cleanupReviewOpen = "1";
+        if (canvasReservationBlocked) {
+          button.disabled = true;
+          button.title = canvasReservationMessage;
+        }
+        actionsNode.appendChild(button);
+      }
+
+      if (
+        (job.status === "failed" || job.status === "canceled") &&
+        (
+          job.type === "generate-batch" ||
+          job.type === "expand" ||
+          job.type === "i2v" ||
+          job.type === "i2v-scenary" ||
+          job.type === "i23d" ||
+          job.type === "t23d"
+        )
+      ) {
+        const resumeLabel =
+          job.type === "expand"
+            ? "Resume Expand"
+            : job.type === "i2v"
+              ? "Retry I2V"
+              : job.type === "i2v-scenary"
+                ? "Retry I2V Scenary"
+                : job.type === "i23d"
+                  ? "Retry I23D"
+                  : job.type === "t23d"
+                    ? "Retry T23D"
+                  : "Resume Batch";
+        if (canvasReservationBlocked) {
+          const wrapper = createNode("span");
+          wrapper.title = canvasReservationMessage;
+          const button = createNode("button", "button", resumeLabel);
+          button.type = "button";
+          button.disabled = true;
+          wrapper.appendChild(button);
+          actionsNode.appendChild(wrapper);
+        } else {
+          actionsNode.appendChild(
+            createPostFormButton(`/jobs/${job.id}/resume`, resumeLabel, "button", "")
+          );
+        }
+      }
+
+      if (job.status === "retained" || job.status === "completed") {
+        actionsNode.appendChild(
+          createPostFormButton(
+            `/jobs/${job.id}/delete`,
+            "Delete Job",
+            "button button-secondary",
+            "Delete this job including its files?"
+          )
+        );
+      }
+
+      if (
+        job.status === "running" ||
+        job.status === "queued" ||
+        job.status === "queued_for_review" ||
+        job.status === "retained" ||
+        job.status === "awaiting_cleanup_review" ||
+        job.status === "failed" ||
+        job.status === "canceled"
+      ) {
+        actionsNode.appendChild(
+          createPostFormButton(
+            `/jobs/${job.id}/nuke`,
+            "Nuke Job",
+            "button button-danger",
+            "Force-stop and delete this job in any state? This cannot be undone."
+          )
+        );
+      }
+    };
+
+    const renderError = (job) => {
+      const details = job.error?.details
+        ? typeof job.error.details === "string"
+          ? job.error.details
+          : JSON.stringify(job.error.details, null, 2)
+        : "";
+      const message = job.error ? (details ? `${job.error.message}\n\n${details}` : job.error.message) : "";
+
+      if (message === lastErrorSnapshot) {
+        return;
+      }
+      lastErrorSnapshot = message;
+      errorNode.textContent = "";
+      if (!job.error) {
+        return;
+      }
+
+      const pre = createNode("pre", "error-box", message);
+      errorNode.appendChild(pre);
+    };
+
+    const renderActionError = (message) => {
+      const normalizedMessage = String(message || "").trim();
+      if (!normalizedMessage) {
+        return;
+      }
+      lastErrorSnapshot = normalizedMessage;
+      errorNode.textContent = "";
+      const pre = createNode("pre", "error-box", normalizedMessage);
+      errorNode.appendChild(pre);
+    };
+
+    const tileKeyForItem = (item, idx) => item?.fileName || `idx-${item?.index || idx + 1}`;
+    const LIVE_GALLERY_JOB_STATUSES = new Set(["queued", "running", "awaiting_cleanup_review"]);
+    const isLiveGalleryJobStatus = (status) =>
+      LIVE_GALLERY_JOB_STATUSES.has(String(status || "").trim());
+    const shouldAutoRefreshGallery = (job) => isLiveGalleryJobStatus(job?.status);
+    const normalizeAssetUrlIdentity = (url) => {
+      const value = String(url || "").trim();
+      if (!value) {
+        return "";
+      }
+      return value.replace(/([?&])v=\d+\b/g, "$1").replace(/[?&]$/, "");
+    };
+
+    const createGalleryTile = (item, idx) => {
+      const tile = createNode("article", "gallery-tile tile-enter");
+      tile.dataset.fileName = item?.fileName || "";
+
+      const openButton = createNode("button", "gallery-open");
+      openButton.type = "button";
+      openButton.dataset.galleryItem = "1";
+      const image = createNode("img");
+      image.loading = "lazy";
+      let mediaNode = image;
+      openButton.appendChild(mediaNode);
+
+      const meta = createNode("div", "gallery-meta");
+      const indexNode = createNode("span");
+      const actionSlot = createNode("div", "gallery-actions");
+      const busyBadge = createNode("div", "gallery-busy-badge", "Retry in progress...");
+      busyBadge.hidden = true;
+      meta.appendChild(indexNode);
+      meta.appendChild(busyBadge);
+      meta.appendChild(actionSlot);
+
+      tile.appendChild(openButton);
+      tile.appendChild(meta);
+      tile._refs = {
+        openButton,
+        mediaNode,
+        indexNode,
+        busyBadge,
+        actionSlot,
+      };
+
+      updateGalleryTile(tile, item, idx);
+      return tile;
+    };
+
+    const setTileBusy = (tile, busy) => {
+      if (!tile) {
+        return;
+      }
+      tile.classList.toggle("is-busy", Boolean(busy));
+      const buttons = tile.querySelectorAll("button");
+      buttons.forEach((button) => {
+        button.disabled = Boolean(busy);
+      });
+      if (tile._refs?.busyBadge) {
+        tile._refs.busyBadge.hidden = !busy;
+      }
+    };
+
+    const updateGalleryTile = (tile, item, idx) => {
+      const refs = tile._refs;
+      if (!refs) {
+        return;
+      }
+
+      const caption = item?.prompt || `Image ${idx + 1}`;
+      const src = item?.url || "";
+      const previewSrc = item?.previewUrl || src;
+
+      tile.dataset.fileName = item?.fileName || "";
+      refs.openButton.dataset.src = src;
+      refs.openButton.dataset.caption = caption;
+      refs.openButton.dataset.fileName = item?.fileName || "";
+      refs.openButton.dataset.mediaType = item?.mediaType || "image";
+      const nextPreviewIdentity = normalizeAssetUrlIdentity(previewSrc);
+      const currentPreviewIdentity = tile.dataset.previewIdentity || "";
+      if (!refs.mediaNode.getAttribute("src") || currentPreviewIdentity !== nextPreviewIdentity) {
+        refs.mediaNode.src = previewSrc;
+        tile.dataset.previewIdentity = nextPreviewIdentity;
+      }
+      if (refs.mediaNode.getAttribute("alt") !== caption) {
+        refs.mediaNode.alt = caption;
+      }
+
+      if (item?.index === 0) {
+        refs.indexNode.textContent = "cleanup";
+      } else if (Number.isInteger(item?.index)) {
+        refs.indexNode.textContent = `#${item.index}`;
+      } else {
+        refs.indexNode.textContent = `#${idx + 1}`;
+      }
+
+      refs.actionSlot.textContent = "";
+      const actionItems = [];
+      if (item?.expandPath) {
+        actionItems.push(
+          createLinkButton(item.expandPath, "Send to I2I", "action-menu-link")
+        );
+      }
+      if (item?.canvasPath && canUseCanvasEditor) {
+        actionItems.push(
+          createLinkButton(item.canvasPath, "Open in Canvas", "action-menu-link")
+        );
+      }
+      if (item?.retryPath) {
+        actionItems.push(createRetryButton(item.retryPath, item.prompt || "", item?.pendingRetry));
+      }
+      if (item?.url) {
+        const downloadLink = createLinkButton(item.url, "Download", "action-menu-link");
+        downloadLink.setAttribute("download", pathBasename(item?.fileName || `image-${idx + 1}.png`));
+        actionItems.push(downloadLink);
+      }
+      if (item?.deletePath) {
+        actionItems.push(
+          createPostFormButton(
+            item.deletePath,
+            "Delete",
+            "button-link action-menu-link danger-link",
+            "Delete this image?"
+          )
+        );
+      }
+      if (actionItems.length > 0) {
+        refs.actionSlot.appendChild(createActionMenu(actionItems));
+      }
+    };
+
+    const renderGallery = (galleryItems) => {
+      const items = Array.isArray(galleryItems) ? galleryItems : [];
+      const liveJob = isLiveGalleryJobStatus(currentRenderedJob?.status);
+
+      if (items.length === 0) {
+        if (galleryTilesByKey.size > 0 && liveJob) {
+          gallerySection.hidden = false;
+          galleryCountNode.textContent = `${galleryTilesByKey.size} items`;
+          return;
+        }
+        gallerySection.hidden = true;
+        galleryCountNode.textContent = "";
+        for (const tile of galleryTilesByKey.values()) {
+          tile.remove();
+        }
+        galleryTilesByKey.clear();
+        if (!lightbox.hidden) {
+          closeLightbox();
+        }
+        return;
+      }
+
+      gallerySection.hidden = false;
+      galleryCountNode.textContent = `${items.length} items`;
+
+      const seenKeys = new Set();
+      items.forEach((item, idx) => {
+        const key = tileKeyForItem(item, idx);
+        let tile = galleryTilesByKey.get(key);
+        const isNewTile = !tile;
+
+        if (!tile) {
+          tile = createGalleryTile(item, idx);
+          galleryTilesByKey.set(key, tile);
+          const nextKnownSibling = items
+            .slice(idx + 1)
+            .map((candidate, candidateIndex) =>
+              galleryTilesByKey.get(tileKeyForItem(candidate, idx + 1 + candidateIndex))
+            )
+            .find(Boolean);
+          if (nextKnownSibling) {
+            galleryGrid.insertBefore(tile, nextKnownSibling);
+          } else {
+            galleryGrid.appendChild(tile);
+          }
+        } else {
+          updateGalleryTile(tile, item, idx);
+        }
+        seenKeys.add(key);
+
+        if (isNewTile) {
+          requestAnimationFrame(() => {
+            tile.classList.add("is-visible");
+          });
+        }
+      });
+
+      for (const [key, tile] of galleryTilesByKey.entries()) {
+        if (seenKeys.has(key)) {
+          continue;
+        }
+        if (liveJob) {
+          continue;
+        }
+        tile.remove();
+        galleryTilesByKey.delete(key);
+      }
+
+      if (!lightbox.hidden && activeLightboxKey) {
+        const hasOpenAsset = items.some((item) => String(item?.fileName || "") === activeLightboxKey);
+        if (!hasOpenAsset) {
+          closeLightbox();
+        }
+      }
+    };
+
+    const renderResult = (job) => {
+      const nextResultText = job.result ? JSON.stringify(job.result, null, 2) : "";
+      if (nextResultText === lastResultSnapshot) {
+        return;
+      }
+      lastResultSnapshot = nextResultText;
+
+      if (!job.result) {
+        resultSection.hidden = true;
+        resultJsonNode.textContent = "";
+        return;
+      }
+      resultSection.hidden = false;
+      resultJsonNode.textContent = nextResultText;
+    };
+
+    const renderPayload = (payload) => {
+      const job = payload?.job;
+      if (!job) {
+        return;
+      }
+
+      cleanupReviewState = payload?.cleanupReview || null;
+      currentRenderedJob = job;
+      root.dataset.jobStatus = job.status || "";
+      renderStatus(job);
+      renderActions(job);
+      renderError(job);
+      renderResult(job);
+
+      const autoOpenKey = `${job.id}:${job.status}:${cleanupReviewState?.candidate?.fileName || ""}:${cleanupReviewState?.status || ""}`;
+      if (job.status === "awaiting_cleanup_review") {
+        if (cleanupReviewState && cleanupReviewAutoOpenedForJobState !== autoOpenKey) {
+          cleanupReviewAutoOpenedForJobState = autoOpenKey;
+          openCleanupReviewModal(cleanupReviewState);
+          if (cleanupReviewState.status === "running") {
+            scheduleCleanupReviewPoll();
+          }
+        }
+      } else if (cleanupReviewModal && !cleanupReviewModal.hidden) {
+        closeCleanupReviewModal();
+      }
+    };
+
+    document.addEventListener("click", (event) => {
+      if (event.target === metadataOpenButton) {
+        openMetadataModal();
+        return;
+      }
+
+      const tileButton = event.target.closest("[data-gallery-item]");
+      if (tileButton) {
+        const mediaType = tileButton.dataset.mediaType || "image";
+        const fileKey = tileButton.dataset.fileName || "";
+        if (mediaType === "video") {
+          openLightbox(tileButton.dataset.src || "", tileButton.dataset.caption || "", "video", fileKey);
+        } else if (mediaType === "3d") {
+          openLightbox(tileButton.dataset.src || "", tileButton.dataset.caption || "", "3d", fileKey);
+        } else {
+          openLightbox(tileButton.dataset.src || "", tileButton.dataset.caption || "", "image", fileKey);
+        }
+        return;
+      }
+
+      if (!lightbox.hidden && (event.target === lightbox || event.target.classList.contains("lightbox-close"))) {
+        closeLightbox();
+        return;
+      }
+
+      const metadataClose = event.target.closest("[data-metadata-close]");
+      if (metadataClose && !metadataModal.hidden) {
+        closeMetadataModal();
+        return;
+      }
+
+      const cleanupModalClose = event.target.closest("[data-cleanup-modal-close]");
+      if (cleanupModalClose && !cleanupReviewModal.hidden) {
+        closeCleanupReviewModal();
+        return;
+      }
+
+      const modalClose = event.target.closest("[data-modal-close]");
+      if (modalClose && !retryModal.hidden) {
+        closeRetryModal();
+        return;
+      }
+
+      const cleanupReviewOpen = event.target.closest("[data-cleanup-review-open]");
+      if (cleanupReviewOpen) {
+        openCleanupReviewModal(cleanupReviewState);
+        if (cleanupReviewState?.status === "running") {
+          scheduleCleanupReviewPoll();
+        }
+        return;
+      }
+
+      const retryButton = event.target.closest("[data-retry-action]");
+      if (retryButton) {
+        const action = retryButton.dataset.retryAction || "";
+        const prompt = retryButton.dataset.retryPrompt || "";
+        const tile = retryButton.closest(".gallery-tile");
+        const currentImageUrl = tile?.querySelector("img")?.src || "";
+        const pending = retryButton.dataset.retryPending === "1";
+        openRetryModal(action, prompt, tile, currentImageUrl, pending);
+        if (pending) {
+          beginRetryGeneration();
+          setRetryModalStatus("Loading pending retry preview...", "");
+          void fetchRetryStatus()
+            .then((payload) => {
+              if (payload?.status === "ready" && payload?.candidate?.url) {
+                applyRetryReadyPayload(payload, currentImageUrl || "");
+                void refresh({ force: true });
+                return;
+              }
+              if (payload?.status === "running") {
+                beginRetryGeneration();
+                scheduleRetryStatusPoll();
+                return;
+              }
+              setRetryModalStatus(payload?.error || "No retry preview available.", "error");
+              setRetryModalMode("editing");
+            })
+            .catch((error) => {
+              console.error(error);
+              setRetryModalStatus("Failed to load retry preview.", "error");
+              setRetryModalMode("editing");
+            });
+        }
+        return;
+      }
+
+      const decisionButton = event.target.closest("[data-retry-decision]");
+      if (decisionButton && pendingRetryAction && !galleryActionInFlight) {
+        const decision = decisionButton.dataset.retryDecision || "";
+        const tile = pendingRetryAction.tile || null;
+        const candidate = getRetryCandidateByPath(getActiveRetryCandidatePath());
+        const originalPath = String(
+          pendingRetryAction.original?.fileName || pendingRetryAction.originalPath || ""
+        ).trim();
+        if (!decision || !originalPath || (decision !== "keep-old" && !candidate?.fileName)) {
+          return;
+        }
+
+        galleryActionInFlight = true;
+        setTileBusy(tile, true);
+        closeRetryModal();
+        fetch(`/jobs/${root.dataset.jobId}/images/retry/resolve`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "fetch",
+          },
+          body: JSON.stringify({
+            decision,
+            originalPath,
+            candidatePath: candidate.fileName,
+            prompt: String(candidate?.prompt || "").trim(),
+          }),
+        })
+          .then(async (response) => {
+            if (!response.ok) {
+              const errorText = await response.text().catch(() => "");
+              throw new Error(errorText || `Retry resolve failed with status ${response.status}.`);
+            }
+            const payload = await response.json();
+            closeRetryModal();
+            if (payload?.job) {
+              applyIfChanged(payload);
+            } else {
+              await refresh({ force: true });
+            }
+          })
+          .catch((error) => {
+            console.error(error);
+            renderActionError(error?.message || "Failed to close retry review.");
+          })
+          .finally(() => {
+            setTileBusy(tile, false);
+            galleryActionInFlight = false;
+          });
+        return;
+      }
+
+      if (event.target === retryUseThis && pendingRetryAction && !galleryActionInFlight) {
+        const tile = pendingRetryAction.tile || null;
+        syncRetryCandidateState();
+        const originalPath = String(
+          pendingRetryAction.original?.fileName || pendingRetryAction.originalPath || ""
+        ).trim();
+        const candidate =
+          getRetryCandidateByPath(getRetrySelectedPath()) ||
+          getRetryCandidateByPath(getActiveRetryCandidatePath()) ||
+          pendingRetryAction.candidate ||
+          null;
+        const effectiveCandidatePath = String(candidate?.fileName || "").trim();
+        if (!originalPath || !effectiveCandidatePath) {
+          return;
+        }
+
+        galleryActionInFlight = true;
+        setTileBusy(tile, true);
+        closeRetryModal();
+        fetch(`/jobs/${root.dataset.jobId}/images/retry/resolve`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "fetch",
+          },
+          body: JSON.stringify({
+            decision: "use-new",
+            originalPath,
+            candidatePath: effectiveCandidatePath,
+            prompt: String(candidate?.prompt || pendingRetryAction?.prompt || "").trim(),
+          }),
+        })
+          .then(async (response) => {
+            if (!response.ok) {
+              const errorText = await response.text().catch(() => "");
+              throw new Error(errorText || `Retry resolve failed with status ${response.status}.`);
+            }
+            const payload = await response.json();
+            closeRetryModal();
+            if (payload?.job) {
+              applyIfChanged(payload);
+            } else {
+              await refresh({ force: true });
+            }
+          })
+          .catch((error) => {
+            console.error(error);
+            renderActionError(error?.message || "Failed to accept the retry candidate.");
+          })
+          .finally(() => {
+            setTileBusy(tile, false);
+            galleryActionInFlight = false;
+          });
+        return;
+      }
+
+      if (event.target === cleanupReviewRepeat && !galleryActionInFlight) {
+        galleryActionInFlight = true;
+        requestCleanupReviewGeneration()
+          .then(() => {
+            startCleanupReviewPollLoop();
+          })
+          .catch((error) => {
+            console.error(error);
+            galleryActionInFlight = false;
+            setCleanupReviewMode("editing");
+            setCleanupReviewStatus(formatCleanupError(error, "Cleanup generation failed."), "error");
+          });
+        return;
+      }
+
+      if (event.target === cleanupReviewAccept && !galleryActionInFlight) {
+        galleryActionInFlight = true;
+        acceptCleanupReviewCandidate()
+          .then(async (response) => {
+            const payload = response;
+            closeCleanupReviewModal();
+            if (payload?.job) {
+              applyIfChanged(payload);
+            } else {
+              await refresh({ force: true });
+            }
+          })
+          .catch((error) => {
+            console.error(error);
+            setCleanupReviewStatus(formatCleanupError(error, "Failed to accept cleanup result."), "error");
+          })
+          .finally(() => {
+            galleryActionInFlight = false;
+          });
+        return;
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !metadataModal.hidden) {
+        closeMetadataModal();
+        return;
+      }
+      if (event.key === "Escape" && !cleanupReviewModal.hidden) {
+        closeCleanupReviewModal();
+        return;
+      }
+      if (event.key === "Escape" && !retryModal.hidden) {
+        closeRetryModal();
+        return;
+      }
+      if (event.key === "Escape" && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    window.setInterval(() => {
+      if ((currentRenderedJob?.type === "i2v" || currentRenderedJob?.type === "i2v-scenary") && currentRenderedJob?.status === "running") {
+        renderStatus(currentRenderedJob);
+      }
+    }, 1000);
+
+    document.addEventListener("submit", (event) => {
+      const form = event.target.closest("form");
+      if (!form || event.defaultPrevented) {
+        return;
+      }
+
+      const confirmText = String(form.dataset.confirmText || "");
+      if (!confirmText) {
+        return;
+      }
+
+      if (!confirm(confirmText)) {
+        event.preventDefault();
+      }
+    });
+
+    cleanupReviewForm?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (galleryActionInFlight) {
+        return;
+      }
+      galleryActionInFlight = true;
+      requestCleanupReviewGeneration()
+        .then(() => {
+          startCleanupReviewPollLoop();
+        })
+        .catch((error) => {
+          console.error(error);
+          galleryActionInFlight = false;
+          setCleanupReviewMode("editing");
+          setCleanupReviewStatus(formatCleanupError(error, "Cleanup generation failed."), "error");
+        });
+    });
+
+    document.addEventListener("submit", async (event) => {
+      const form = event.target.closest(".gallery-actions form");
+      if (!form || event.defaultPrevented) {
+        return;
+      }
+
+      const action = String(form.action || "");
+      const isRetryAction = action.includes("/images/retry");
+      const isDeleteAction = action.includes("/images/delete");
+      if (!isRetryAction && !isDeleteAction) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (galleryActionInFlight) {
+        event.preventDefault();
+        return;
+      }
+
+      galleryActionInFlight = true;
+      const tile = form.closest(".gallery-tile");
+      setTileBusy(tile, true);
+
+      try {
+        const response = await fetch(action, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Image action failed with status ${response.status}.`);
+        }
+
+        await refresh({ force: true });
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setTileBusy(tile, false);
+        galleryActionInFlight = false;
+      }
+    });
+
+    retryModalForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!pendingRetryAction || galleryActionInFlight) {
+        return;
+      }
+
+      const action = String(pendingRetryAction.action || "");
+      const tile = pendingRetryAction.tile || null;
+      const prompt = String(retryModalPrompt.value || "").trim();
+      if (!action || !prompt) {
+        retryModalPrompt.focus();
+        return;
+      }
+
+      galleryActionInFlight = true;
+      setTileBusy(tile, true);
+
+      try {
+        beginRetryGeneration();
+        const response = await fetch(action, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "fetch",
+          },
+          body: JSON.stringify({ prompt }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Retry failed with status ${response.status}.`);
+        }
+        const payload = await response.json();
+        if (payload?.status === "running") {
+          beginRetryGeneration();
+          scheduleRetryStatusPoll();
+        } else if (payload?.candidate?.url) {
+          applyRetryReadyPayload(payload, pendingRetryAction.currentImageUrl || "");
+          void refresh({ force: true });
+        } else {
+          setRetryModalStatus(buildRetryErrorMessage(payload, "Retry failed."), "error");
+        }
+      } catch (error) {
+        console.error(error);
+        setRetryModalStatus("Retry failed.", "error");
+        setTileBusy(tile, false);
+        galleryActionInFlight = false;
+        return;
+      }
+
+      if (!retryStatusPollTimer) {
+        setTileBusy(tile, false);
+        galleryActionInFlight = false;
+      }
+    });
+
+    retryModalCancelRunning.addEventListener("click", async () => {
+      if (!pendingRetryAction?.cancelPath) {
+        return;
+      }
+      try {
+        await fetch(pendingRetryAction.cancelPath, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        setRetryModalStatus("Retry canceled.", "error");
+      } catch (error) {
+        console.error(error);
+        setRetryModalStatus("Failed to cancel retry.", "error");
+      } finally {
+        retryModalCancelRunning.hidden = true;
+        if (pendingRetryAction?.tile) {
+          setTileBusy(pendingRetryAction.tile, false);
+        }
+        galleryActionInFlight = false;
+        if (retryStatusPollTimer) {
+          clearTimeout(retryStatusPollTimer);
+          retryStatusPollTimer = null;
+        }
+      }
+    });
+
+    retryModalRepeat.addEventListener("click", async () => {
+      if (!pendingRetryAction || galleryActionInFlight) {
+        return;
+      }
+      pendingRetryAction.selectedCandidatePaths = [];
+      delete retryModal.dataset.activeCandidatePath;
+      pendingRetryAction.candidate = null;
+      setRetryPreviewImages({
+        currentUrl: pendingRetryAction.original?.url || pendingRetryAction.currentImageUrl || "",
+        candidateUrl: "",
+      });
+      renderRetryCandidateList();
+      retryPreview.hidden = false;
+      setRetryModalMode("editing");
+      retryModalPrompt.focus();
+      retryModalPrompt.select();
+      retryModalForm.requestSubmit();
+    });
+
+    retryPreviewCurrentImage?.addEventListener("click", () => {
+      if (retryPreviewCurrentImage.src) {
+        openLightbox(retryPreviewCurrentImage.src, "Current image");
+      }
+    });
+
+    retryPreviewCandidateImage?.addEventListener("click", () => {
+      if (retryPreviewCandidateImage.src) {
+        openLightbox(retryPreviewCandidateImage.src, pendingRetryAction?.candidate?.prompt || "Retry candidate");
+      }
+    });
+
+    cleanupReviewSourceImage?.addEventListener("click", () => {
+      if (cleanupReviewSourceImage.src) {
+        openLightbox(cleanupReviewSourceImage.src, "Source image");
+      }
+    });
+
+    cleanupReviewCandidateImage?.addEventListener("click", () => {
+      if (cleanupReviewCandidateImage.src) {
+        openLightbox(cleanupReviewCandidateImage.src, cleanupReviewState?.candidate?.prompt || "Cleanup candidate");
+      }
+    });
+
+    const snapshotForPayload = (payload) => {
+      const job = payload?.job || {};
+
+      return JSON.stringify({
+        status: job.status || "",
+        current: job.progress?.current || 0,
+        total: job.progress?.total || 0,
+        progressMessage: job.progress?.message || "",
+        queuePosition: job.queuePosition || null,
+        retentionExpiresAt: job.retentionExpiresAt || null,
+        isArchived: Boolean(job.isArchived),
+        errorMessage: job.error?.message || "",
+        errorDetails:
+          typeof job.error?.details === "string"
+            ? job.error.details
+            : JSON.stringify(job.error?.details || null),
+        hasResult: Boolean(job.result),
+        resultItemsCount: Array.isArray(job.result?.items) ? job.result.items.length : 0,
+        hasArchive: Boolean(job.result?.archivePath),
+        cleanupReviewStatus: payload?.cleanupReview?.status || "",
+        cleanupReviewPrompt: payload?.cleanupReview?.prompt || "",
+        cleanupReviewSource: payload?.cleanupReview?.source?.url || "",
+        cleanupReviewCandidate: payload?.cleanupReview?.candidate?.url || "",
+        cleanupReviewCandidates: Array.isArray(payload?.cleanupReview?.candidates)
+          ? payload.cleanupReview.candidates
+              .map((item) => `${item.candidateId || ""}:${item.fileName || ""}:${item.previewFileName || ""}`)
+              .join("|")
+          : "",
+      });
+    };
+
+    const snapshotForGalleryItems = (galleryItems) => {
+      const items = Array.isArray(galleryItems) ? galleryItems : [];
+      return items
+        .map(
+          (item) =>
+            `${item.fileName || ""}|${item.index || ""}|${item.prompt || ""}|${item.previewFileName || ""}|${
+              item.expandPath || ""
+            }|${item.retryPath || ""}|${item.deletePath || ""}|${item.pendingRetry ? "1" : "0"}|${item.mediaType || ""}`
+        )
+        .join("||");
+    };
+
+    const applyGalleryIfChanged = (galleryItems) => {
+      if (!Array.isArray(galleryItems)) {
+        return;
+      }
+      const nextSnapshot = snapshotForGalleryItems(galleryItems);
+      if (nextSnapshot === lastGallerySnapshot) {
+        galleryHydrated = true;
+        return;
+      }
+      lastGallerySnapshot = nextSnapshot;
+      galleryHydrated = true;
+      renderGallery(galleryItems);
+    };
+
+    const applyIfChanged = (payload) => {
+      const nextSnapshot = snapshotForPayload(payload);
+      if (nextSnapshot !== lastPayloadSnapshot) {
+        lastPayloadSnapshot = nextSnapshot;
+        renderPayload(payload);
+      }
+      if (Array.isArray(payload?.galleryItems)) {
+        applyGalleryIfChanged(payload.galleryItems);
+      }
+    };
+
+    const refresh = async (options = {}) => {
+      const force = Boolean(options.force);
+      if (requestInFlight && !force) {
+        return;
+      }
+      requestInFlight = true;
+      try {
+        const previousStatus = currentRenderedJob?.status || "";
+        const response = await fetch(`/jobs/${root.dataset.jobId}/data`, { cache: "no-store" });
+        if (!response.ok) {
+          return;
+        }
+        const payload = await response.json();
+        applyIfChanged(payload);
+        const nextJob = payload?.job || null;
+        const nextStatus = nextJob?.status || "";
+        if (!galleryHydrated || force) {
+          void refreshGallery({ force: true });
+        } else if (previousStatus !== nextStatus && !shouldAutoRefreshGallery(nextJob)) {
+          void refreshGallery({ force: true });
+        }
+        return payload;
+      } catch {
+        // Ignore transient polling failures.
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    const refreshGallery = async (options = {}) => {
+      const force = Boolean(options.force);
+      if (galleryRequestInFlight && !force) {
+        return;
+      }
+      if (!force && !shouldAutoRefreshGallery(currentRenderedJob)) {
+        return;
+      }
+      galleryRequestInFlight = true;
+      try {
+        const response = await fetch(`/jobs/${root.dataset.jobId}/gallery`, { cache: "no-store" });
+        if (!response.ok) {
+          return;
+        }
+        const payload = await response.json();
+        applyGalleryIfChanged(payload?.galleryItems || []);
+        return payload;
+      } catch {
+        // Ignore transient gallery polling failures.
+      } finally {
+        galleryRequestInFlight = false;
+      }
+    };
+
+    applyIfChanged(parseInitialPayload());
+    void refreshGallery({ force: true });
+    setInterval(() => {
+      void refresh();
+    }, 2500);
+    setInterval(() => {
+      if (!galleryHydrated || shouldAutoRefreshGallery(currentRenderedJob)) {
+        void refreshGallery();
+      }
+    }, 8000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        void refresh();
+        void refreshGallery({ force: true });
+      }
+    });
+  })();
+</script>
+<%- include("../partials/foot") %>

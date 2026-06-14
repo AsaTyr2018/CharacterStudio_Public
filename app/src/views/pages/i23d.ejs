@@ -1,0 +1,205 @@
+<%
+  const usesUploadCenterSource = Boolean(prefillSource?.uploadCenterAssetId);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="fusion-layout">
+    <article class="form-panel compact-form-panel fusion-form-panel">
+      <form class="stack-form modern-form" id="i23d-form" method="post" action="<%= sitePath('/i23d') %>" enctype="multipart/form-data">
+        <% if (usesUploadCenterSource) { %>
+          <input type="hidden" name="uploadCenterAssetId" value="<%= prefillSource.uploadCenterAssetId %>" />
+        <% } %>
+        <label>
+          <span>Source Image</span>
+          <input
+            name="sourceImage"
+            id="i23d-source-input"
+            class="visually-hidden-input"
+            type="file"
+            accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+          />
+          <% if (!showLegacyUploader && usesUploadCenterSource) { %>
+            <div class="prefill-source-card">
+              <div class="prefill-source-card-head">
+                <strong>Using File Center source</strong>
+                <span class="muted"><%= prefillSource.fileName %></span>
+              </div>
+              <img class="prefill-source-inline-image" src="<%= prefillSource.thumbUrl || prefillSource.previewUrl %>" alt="<%= prefillSource.fileName %>" />
+              <div class="tool-entry-actions">
+                <a class="button button-small button-secondary" href="<%= sitePath('/file-center') %>">Change in File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath(`/i23d?uploadCenterAssetId=${encodeURIComponent(prefillSource.uploadCenterAssetId)}&legacyUploader=1`) %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else if (!showLegacyUploader && !usesUploadCenterSource) { %>
+            <div class="tool-entry-callout">
+              <strong>Select the source image in File Center.</strong>
+              <div class="tool-entry-actions">
+                <a class="button button-small" href="<%= sitePath('/file-center') %>">Open File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath('/i23d?legacyUploader=1') %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="upload-dropzone fusion-dropzone" id="i23d-source-dropzone" aria-label="Select a source image by click or drag and drop">
+              <strong><%= usesUploadCenterSource ? "Replace File Center source" : "Drop source image here" %></strong>
+              <span><%= usesUploadCenterSource ? "or click to choose a local fallback file" : "or click to open the file browser" %></span>
+              <small>The model shape is generated from a single source image.</small>
+              <small id="i23d-source-file-name" class="muted"><%= usesUploadCenterSource ? `Selected: ${prefillSource.fileName}` : "No file selected" %></small>
+            </div>
+          <% } %>
+        </label>
+
+        <label>
+          <span>Model</span>
+          <select id="i23d-model-profile" name="modelProfileId">
+            <% (i23dModelProfiles || []).forEach((profile) => { %>
+              <option value="<%= profile.id %>" <%= profile.id === (defaultI23DModelProfileId || "") ? "selected" : "" %>><%= profile.label %></option>
+            <% }) %>
+          </select>
+          <small class="muted">Only installed local Hunyuan3D profiles are shown here.</small>
+        </label>
+
+        <label>
+          <span>Shape Resolution</span>
+          <input
+            id="i23d-shape-resolution-step"
+            type="range"
+            min="0"
+            max="<%= Math.max(0, (i23dShapeResolutionOptions || []).length - 1) %>"
+            step="1"
+            value="<%= Math.max(0, (i23dShapeResolutionOptions || []).indexOf(defaultI23DShapeResolution || 3072)) %>"
+          />
+          <input type="hidden" name="shapeResolution" id="i23d-shape-resolution" value="<%= defaultI23DShapeResolution || 3072 %>" />
+          <small class="muted">Current: <strong id="i23d-shape-resolution-label"><%= defaultI23DShapeResolution || 3072 %></strong></small>
+        </label>
+
+        <label>
+          <span>Mesh Detail</span>
+          <input
+            id="i23d-mesh-detail-step"
+            type="range"
+            min="0"
+            max="<%= Math.max(0, (i23dMeshDetailOptions || []).length - 1) %>"
+            step="1"
+            value="<%= Math.max(0, (i23dMeshDetailOptions || []).indexOf(defaultI23DMeshDetail || 256)) %>"
+          />
+          <input type="hidden" name="meshDetail" id="i23d-mesh-detail" value="<%= defaultI23DMeshDetail || 256 %>" />
+          <small class="muted">Current: <strong id="i23d-mesh-detail-label"><%= defaultI23DMeshDetail || 256 %></strong></small>
+        </label>
+
+        <label>
+          <span>Surface Threshold</span>
+          <input
+            id="i23d-surface-threshold"
+            name="surfaceThreshold"
+            type="range"
+            min="-1"
+            max="1"
+            step="0.01"
+            value="<%= defaultI23DSurfaceThreshold ?? 0.6 %>"
+          />
+          <small class="muted">Current: <strong id="i23d-surface-threshold-label"><%= defaultI23DSurfaceThreshold ?? 0.6 %></strong></small>
+        </label>
+
+        <div class="form-submit-row">
+          <button class="button button-large" type="submit" id="i23d-submit-button" disabled>Start I23D</button>
+        </div>
+        <p class="notice" id="i23d-status">
+          I23D is queue-based. Submitting creates a job and returns you to the job detail page.
+        </p>
+      </form>
+    </article>
+
+    <article class="panel-card fusion-output-panel">
+      <div class="section-head">
+        <div>
+          <h2>Output</h2>
+          <p class="muted">The generated GLB asset will be attached to the job after completion.</p>
+        </div>
+      </div>
+
+      <div class="fusion-result-shell">
+        <div class="fusion-empty-state">Submit the form to create an I23D job. The finished GLB will appear on the job page.</div>
+      </div>
+    </article>
+  </section>
+</main>
+<script>
+  (() => {
+    const fileInput = document.getElementById("i23d-source-input");
+    const dropzone = document.getElementById("i23d-source-dropzone");
+    const fileNameNode = document.getElementById("i23d-source-file-name");
+    const submitButton = document.getElementById("i23d-submit-button");
+    const shapeResolutionStep = document.getElementById("i23d-shape-resolution-step");
+    const shapeResolutionField = document.getElementById("i23d-shape-resolution");
+    const shapeResolutionLabel = document.getElementById("i23d-shape-resolution-label");
+    const meshDetailStep = document.getElementById("i23d-mesh-detail-step");
+    const meshDetailField = document.getElementById("i23d-mesh-detail");
+    const meshDetailLabel = document.getElementById("i23d-mesh-detail-label");
+    const surfaceThresholdField = document.getElementById("i23d-surface-threshold");
+    const surfaceThresholdLabel = document.getElementById("i23d-surface-threshold-label");
+    const hasPrefillSource = <%= usesUploadCenterSource ? "true" : "false" %>;
+    const prefillSourceFileName = <%- JSON.stringify(usesUploadCenterSource ? prefillSource.fileName : "") %>;
+    const shapeResolutionOptions = <%- JSON.stringify(i23dShapeResolutionOptions || []) %>;
+    const meshDetailOptions = <%- JSON.stringify(i23dMeshDetailOptions || []) %>;
+
+    const syncState = () => {
+      const file = fileInput?.files?.[0] || null;
+      if (fileNameNode) {
+        fileNameNode.textContent = file ? file.name : hasPrefillSource ? prefillSourceFileName : "No file selected";
+      }
+      submitButton.disabled = !(file || hasPrefillSource);
+    };
+
+    const syncShapeResolution = () => {
+      const index = Math.max(0, Math.min(shapeResolutionOptions.length - 1, Number(shapeResolutionStep?.value) || 0));
+      const value = shapeResolutionOptions[index] || 3072;
+      shapeResolutionField.value = value;
+      shapeResolutionLabel.textContent = String(value);
+    };
+
+    const syncMeshDetail = () => {
+      const index = Math.max(0, Math.min(meshDetailOptions.length - 1, Number(meshDetailStep?.value) || 0));
+      const value = meshDetailOptions[index] || 256;
+      meshDetailField.value = value;
+      meshDetailLabel.textContent = String(value);
+    };
+
+    const syncSurfaceThreshold = () => {
+      surfaceThresholdLabel.textContent = Number(surfaceThresholdField?.value || 0.6).toFixed(2);
+    };
+
+    if (dropzone && fileInput) {
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-dragover");
+      });
+      dropzone.addEventListener("dragleave", () => {
+        dropzone.classList.remove("is-dragover");
+      });
+      dropzone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("is-dragover");
+        const file = event.dataTransfer?.files?.[0];
+        if (!file) {
+          return;
+        }
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+        syncState();
+      });
+    }
+
+    fileInput?.addEventListener("change", syncState);
+    shapeResolutionStep?.addEventListener("input", syncShapeResolution);
+    meshDetailStep?.addEventListener("input", syncMeshDetail);
+    surfaceThresholdField?.addEventListener("input", syncSurfaceThreshold);
+    syncShapeResolution();
+    syncMeshDetail();
+    syncSurfaceThreshold();
+    syncState();
+  })();
+</script>
+<%- include("../partials/foot") %>

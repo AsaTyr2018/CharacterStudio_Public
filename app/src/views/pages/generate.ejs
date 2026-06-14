@@ -1,0 +1,570 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const adminOnlyGenerationBlocked = Boolean(generationBlockedForCurrentUser);
+  const canvasReservationActiveForCurrentUser = Boolean(canvasReservationBlocked);
+  const submitBlocked = maintenanceModeActive || adminOnlyGenerationBlocked || canvasReservationActiveForCurrentUser;
+  const reuseJobPrefill = reusePrefill && typeof reusePrefill === "object" ? reusePrefill : null;
+  const submitBlockTitle = maintenanceModeActive
+    ? "Maintenance Mode active"
+    : adminOnlyGenerationBlocked
+      ? (generationBlockMessage || "Admin-only mode active")
+      : "Canvas session reserved by another user";
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="form-panel compact-form-panel">
+    <form action="/generate" method="post" class="stack-form modern-form" id="t2i-form">
+      <label>
+        <span>Prompt Source <span class="info-tip" data-tooltip="Use a manual prompt for direct generation, or a prompt list for batch-style prompt execution.">?</span></span>
+        <select name="promptSource" id="t2i-prompt-source">
+          <option value="prompt-list" selected>Prompt List</option>
+          <option value="manual">Manual Prompt</option>
+        </select>
+      </label>
+
+      <div id="t2i-manual-fields" class="stack-form">
+        <label>
+          <span>Prompt <span class="info-tip" data-tooltip="Single text-to-image prompt. If you request more than one image, the same prompt will be repeated.">?</span></span>
+          <textarea
+            name="prompt"
+            id="t2i-manual-prompt"
+            rows="5"
+            placeholder="Describe the image you want to generate"
+          ></textarea>
+        </label>
+        <div class="prompt-iterate-row" id="t2i-prompt-iterate-row">
+          <button class="button button-secondary" type="button" id="t2i-iterate-button">Iterate Prompt</button>
+          <small class="muted" id="t2i-iterate-status">Refine prompt with LLM before generation.</small>
+        </div>
+
+        <label>
+          <span>How many images? <span class="info-tip" data-tooltip="Repeat the same manual prompt this many times. This is ignored when a prompt list is selected.">?</span></span>
+          <input type="number" name="imageCount" id="t2i-image-count" min="1" step="1" value="1" />
+        </label>
+      </div>
+
+      <div id="t2i-prompt-list-fields" hidden>
+        <label>
+          <span>Prompt List <span class="info-tip" data-tooltip="Choose the reusable prompt list that will drive the generation batch. Global lists are shared. Personal lists remain private.">?</span></span>
+          <select name="promptListId" id="t2i-prompt-list-select">
+            <% promptLists.forEach((list) => { %>
+              <option value="<%= list.id %>"><%= list.displayName || list.name %><%= list.isGlobal ? ' [global]' : '' %> (<%= list.prompts.length %> prompts)</option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Model <span class="info-tip" data-tooltip="Qwen remains the default T2I model. PonyXL checkpoints are optional manual alternatives for specific looks.">?</span></span>
+          <select name="model" required>
+            <% (modelOptions || []).forEach((model) => { %>
+              <option value="<%= model.checkpoint %>" data-category="<%= model.category || '' %>" <%= model.checkpoint === defaultModel ? "selected" : "" %>><%= model.label %></option>
+            <% }) %>
+          </select>
+        </label>
+
+        <label>
+          <span>Aspect Ratio <span class="info-tip" data-tooltip="Select the target output ratio for this generation job.">?</span></span>
+          <select name="aspectRatio" required>
+            <% aspectRatioChoices.forEach((item) => { %>
+              <option value="<%= item %>"><%= item %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Style Preset <span class="info-tip" data-tooltip="Optional style anchor inserted at the very beginning of the final prompt. Use this to push the job toward anime, photoreal, 3D render and other looks.">?</span></span>
+          <select name="stylePresetId">
+            <% (styleOptions || []).forEach((style) => { %>
+              <option value="<%= style.id %>"><%= style.label %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="stack-form">
+        <label>
+          <span>LoRAs <span class="info-tip" data-tooltip="Optional LoRA stack for this generation job. Up to 5 LoRAs, filtered by selected model category.">?</span></span>
+        </label>
+        <select id="t2i-lora-option-template" hidden>
+          <option value="">No LoRA</option>
+          <% (loras || []).forEach((lora) => { %>
+            <option
+              value="<%= lora.id %>"
+              data-triggers="<%= encodeURIComponent(JSON.stringify(lora.triggers || [])) %>"
+              data-category="<%= lora.category || '' %>"
+            ><%= lora.displayName || lora.name %><%= lora.isPublic ? ' [public]' : ' [private]' %></option>
+          <% }) %>
+        </select>
+        <div id="t2i-lora-rows" class="stack-form"></div>
+        <div class="tool-entry-actions">
+          <button class="button button-small button-secondary" type="button" id="t2i-add-lora-button">Add LoRA</button>
+          <small class="muted">Maximum 5 LoRAs.</small>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Custom Tag <span class="info-tip" data-tooltip="Optional steering prefix for prompt amplification. Use it when you want to push the model harder toward a specific niche or style.">?</span></span>
+          <input type="text" name="customTag" placeholder="Optional prefix before every prompt" />
+        </label>
+      </div>
+      <div class="form-submit-row">
+        <% if (submitBlocked) { %>
+          <span title="<%= submitBlockTitle %>">
+            <button class="button button-large" type="submit" disabled>Start T2I Job</button>
+          </span>
+        <% } else { %>
+          <button class="button button-large" type="submit">Start T2I Job</button>
+        <% } %>
+      </div>
+    </form>
+  </section>
+</main>
+<script>
+  (() => {
+    const reusePrefill = <%- JSON.stringify(reuseJobPrefill || null) %>;
+    const form = document.getElementById("t2i-form");
+    const promptSource = document.getElementById("t2i-prompt-source");
+    const manualFields = document.getElementById("t2i-manual-fields");
+    const promptListFields = document.getElementById("t2i-prompt-list-fields");
+    const manualPrompt = document.getElementById("t2i-manual-prompt");
+    const iterateButton = document.getElementById("t2i-iterate-button");
+    const iterateStatus = document.getElementById("t2i-iterate-status");
+    const iterateRow = document.getElementById("t2i-prompt-iterate-row");
+    const promptListSelect = document.getElementById("t2i-prompt-list-select");
+    const imageCount = document.getElementById("t2i-image-count");
+    const modelSelect = form?.querySelector('select[name="model"]') || document.querySelector('select[name="model"]');
+    const loraOptionTemplate = document.getElementById("t2i-lora-option-template");
+    const loraRows = document.getElementById("t2i-lora-rows");
+    const addLoraButton = document.getElementById("t2i-add-lora-button");
+    const MAX_LORAS = 5;
+
+    if (!promptSource) {
+      return;
+    }
+
+    const parseTriggers = (option) => {
+      if (!option) {
+        return [];
+      }
+      try {
+        const raw = decodeURIComponent(option.dataset.triggers || "%5B%5D");
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map((item) => String(item || "").trim()).filter(Boolean) : [];
+      } catch (_error) {
+        return [];
+      }
+    };
+
+    const allLoraOptions = loraOptionTemplate
+      ? Array.from(loraOptionTemplate.options).map((option) => ({
+          value: option.value,
+          label: option.textContent,
+          category: String(option.dataset.category || "").trim().toLowerCase(),
+          triggers: option.dataset.triggers || "%5B%5D",
+        }))
+      : [];
+
+    const getSelectedModelCategory = () => {
+      if (!modelSelect) {
+        return "";
+      }
+      const selectedModel = modelSelect.options[modelSelect.selectedIndex];
+      return String(selectedModel?.dataset.category || "").trim().toLowerCase();
+    };
+
+    const buildLoraOptions = (selectNode, selectedValue = "") => {
+      if (!selectNode) {
+        return;
+      }
+      const modelCategory = getSelectedModelCategory();
+      selectNode.innerHTML = "";
+      allLoraOptions.forEach((item) => {
+        if (!item.value) {
+          const option = document.createElement("option");
+          option.value = "";
+          option.textContent = "No LoRA";
+          option.dataset.triggers = item.triggers;
+          option.dataset.category = "";
+          if (!selectedValue) {
+            option.selected = true;
+          }
+          selectNode.appendChild(option);
+          return;
+        }
+        if (modelCategory && item.category !== modelCategory) {
+          return;
+        }
+        const option = document.createElement("option");
+        option.value = item.value;
+        option.textContent = item.label;
+        option.dataset.triggers = item.triggers;
+        option.dataset.category = item.category;
+        if (item.value === selectedValue) {
+          option.selected = true;
+        }
+        selectNode.appendChild(option);
+      });
+      if (!Array.from(selectNode.options).some((option) => option.value === selectedValue)) {
+        selectNode.value = "";
+      }
+    };
+
+    const syncLoraControls = () => {
+      if (!loraRows || !addLoraButton) {
+        return;
+      }
+      const rows = Array.from(loraRows.querySelectorAll("[data-lora-row='1']"));
+      addLoraButton.disabled = rows.length >= MAX_LORAS;
+    };
+
+    const normalizeSelectedTriggers = (value) => {
+      if (Array.isArray(value)) {
+        return value.map((item) => String(item || "").trim()).filter(Boolean);
+      }
+      return String(value || "")
+        .split(",")
+        .map((item) => String(item || "").trim())
+        .filter(Boolean);
+    };
+
+    const syncRowWeightInputs = (row, nextValue) => {
+      const slider = row.querySelector("input[data-role='lora-weight-slider']");
+      const numberInput = row.querySelector("input[name='loraWeights']");
+      const numericValue = Number(nextValue);
+      const safeValue = Number.isFinite(numericValue)
+        ? Math.max(0, Math.min(2, Math.round(numericValue * 100) / 100))
+        : 1;
+      if (slider) {
+        slider.value = String(safeValue);
+      }
+      if (numberInput) {
+        numberInput.value = String(safeValue);
+      }
+    };
+
+    const createLoraRow = ({ selectedId = "", weight = 1, selectedTriggers = [] } = {}) => {
+      if (!loraRows) {
+        return null;
+      }
+      const row = document.createElement("div");
+      row.className = "stack-form";
+      row.dataset.loraRow = "1";
+
+      const rowTop = document.createElement("div");
+      rowTop.className = "tool-entry-actions";
+      const select = document.createElement("select");
+      select.name = "loraIds";
+      buildLoraOptions(select, selectedId);
+
+      const weightWrap = document.createElement("div");
+      weightWrap.className = "tool-entry-actions";
+      const weightSlider = document.createElement("input");
+      weightSlider.type = "range";
+      weightSlider.min = "0";
+      weightSlider.max = "2";
+      weightSlider.step = "0.05";
+      weightSlider.name = "";
+      weightSlider.dataset.role = "lora-weight-slider";
+      weightSlider.value = String(weight);
+      const weightNumber = document.createElement("input");
+      weightNumber.type = "number";
+      weightNumber.min = "0";
+      weightNumber.max = "2";
+      weightNumber.step = "0.05";
+      weightNumber.name = "loraWeights";
+      weightNumber.value = String(weight);
+      weightWrap.appendChild(weightSlider);
+      weightWrap.appendChild(weightNumber);
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "button button-small button-secondary";
+      removeButton.textContent = "Remove";
+      removeButton.addEventListener("click", () => {
+        row.remove();
+        syncLoraControls();
+      });
+
+      rowTop.appendChild(select);
+      rowTop.appendChild(removeButton);
+
+      const triggerWrap = document.createElement("div");
+      triggerWrap.className = "trigger-checklist";
+      triggerWrap.hidden = true;
+
+      const triggerValue = document.createElement("input");
+      triggerValue.type = "hidden";
+      triggerValue.name = "loraTriggerSelections";
+      triggerValue.value = "";
+
+      const syncRowTriggers = () => {
+        triggerWrap.innerHTML = "";
+        triggerValue.value = "";
+        const triggers = parseTriggers(select.options[select.selectedIndex]);
+        if (!select.value || triggers.length === 0) {
+          triggerWrap.hidden = true;
+          return;
+        }
+        const selected = [];
+        triggers.forEach((trigger) => {
+          const label = document.createElement("label");
+          label.className = "trigger-check";
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = trigger;
+          input.addEventListener("change", () => {
+            const values = Array.from(triggerWrap.querySelectorAll("input[type='checkbox']:checked"))
+              .map((node) => String(node.value || "").trim())
+              .filter(Boolean);
+            triggerValue.value = values.join(", ");
+          });
+          const text = document.createElement("span");
+          text.textContent = trigger;
+          label.appendChild(input);
+          label.appendChild(text);
+          triggerWrap.appendChild(label);
+          if (triggers.length === 1) {
+            input.checked = true;
+            selected.push(trigger);
+          } else if (selectedTriggers.includes(trigger)) {
+            input.checked = true;
+            selected.push(trigger);
+          }
+        });
+        triggerValue.value = selected.join(", ");
+        triggerWrap.hidden = false;
+      };
+
+      select.addEventListener("change", () => {
+        syncRowTriggers();
+        syncLoraControls();
+      });
+      weightSlider.addEventListener("input", () => syncRowWeightInputs(row, weightSlider.value));
+      weightNumber.addEventListener("input", () => syncRowWeightInputs(row, weightNumber.value));
+
+      row.appendChild(rowTop);
+      row.appendChild(weightWrap);
+      row.appendChild(triggerWrap);
+      row.appendChild(triggerValue);
+      syncRowWeightInputs(row, weight);
+      syncRowTriggers();
+      return row;
+    };
+
+    const syncAllLoraRowsForModel = () => {
+      if (!loraRows) {
+        return;
+      }
+      Array.from(loraRows.querySelectorAll("[data-lora-row='1']")).forEach((row) => {
+        const select = row.querySelector("select[name='loraIds']");
+        const hidden = row.querySelector("input[name='loraTriggerSelections']");
+        const triggerWrap = row.querySelector(".trigger-checklist");
+        const previousValue = String(select?.value || "").trim();
+        buildLoraOptions(select, previousValue);
+        if (hidden) {
+          hidden.value = "";
+        }
+        if (triggerWrap) {
+          triggerWrap.innerHTML = "";
+          triggerWrap.hidden = true;
+        }
+        select?.dispatchEvent(new Event("change"));
+      });
+      syncLoraControls();
+    };
+
+    const syncPromptSource = () => {
+      const mode = promptSource.value === "prompt-list" ? "prompt-list" : "manual";
+      manualFields.hidden = mode !== "manual";
+      promptListFields.hidden = mode !== "prompt-list";
+      if (manualPrompt) {
+        manualPrompt.required = mode === "manual";
+      }
+      if (promptListSelect) {
+        promptListSelect.required = mode === "prompt-list";
+      }
+      if (imageCount) {
+        imageCount.disabled = mode !== "manual";
+      }
+      if (iterateRow) {
+        iterateRow.hidden = mode !== "manual";
+      }
+      if (iterateButton) {
+        const hasPrompt = Boolean(String(manualPrompt?.value || "").trim());
+        iterateButton.disabled = mode !== "manual" || !hasPrompt;
+      }
+    };
+
+    const setIterateStatus = (message, tone = "muted") => {
+      if (!iterateStatus) {
+        return;
+      }
+      iterateStatus.textContent = String(message || "").trim();
+      iterateStatus.className = tone === "danger" ? "notice warning" : "muted";
+    };
+
+    const syncIterateAvailability = () => {
+      if (!iterateButton || !promptSource) {
+        return;
+      }
+      const manualMode = promptSource.value === "manual";
+      const hasPrompt = Boolean(String(manualPrompt?.value || "").trim());
+      iterateButton.disabled = !manualMode || !hasPrompt;
+    };
+
+    iterateButton?.addEventListener("click", async () => {
+      const rawPrompt = String(manualPrompt?.value || "").trim();
+      if (!rawPrompt) {
+        setIterateStatus("Enter a prompt first.", "danger");
+        syncIterateAvailability();
+        return;
+      }
+
+      const submitUrl = `${document.body?.dataset?.siteBase || ""}/generate/iterate`;
+      iterateButton.disabled = true;
+      setIterateStatus("Iterating prompt...");
+
+      try {
+        const response = await fetch(submitUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "fetch",
+          },
+          body: JSON.stringify({
+            prompt: rawPrompt,
+            model: String(modelSelect?.value || "").trim(),
+            iterationCount: 1,
+          }),
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.refinedPrompt) {
+          throw new Error(payload?.error || "Prompt iteration failed.");
+        }
+        manualPrompt.value = String(payload.refinedPrompt || "").trim();
+        setIterateStatus(`Iteration complete (${payload.node || "LLM node"}).`);
+      } catch (error) {
+        setIterateStatus(String(error?.message || "Prompt iteration failed."), "danger");
+      } finally {
+        syncIterateAvailability();
+      }
+    });
+
+    promptSource.addEventListener("change", syncPromptSource);
+    manualPrompt?.addEventListener("input", syncIterateAvailability);
+    modelSelect?.addEventListener("change", syncAllLoraRowsForModel);
+    addLoraButton?.addEventListener("click", () => {
+      if (!loraRows) {
+        return;
+      }
+      const currentRows = loraRows.querySelectorAll("[data-lora-row='1']").length;
+      if (currentRows >= MAX_LORAS) {
+        syncLoraControls();
+        return;
+      }
+      const row = createLoraRow();
+      if (row) {
+        loraRows.appendChild(row);
+      }
+      syncLoraControls();
+    });
+
+    const applyReusePrefill = () => {
+      if (!reusePrefill || !form) {
+        return;
+      }
+      if (promptSource) {
+        const explicitPromptSource = String(reusePrefill.promptSource || "").trim();
+        const hasReusablePrompt =
+          typeof reusePrefill.prompt === "string" && reusePrefill.prompt.trim().length > 0;
+        const hasReusablePromptList = String(reusePrefill.promptListId || "").trim().length > 0;
+        const requestedPromptSource =
+          explicitPromptSource === "manual" ||
+          (explicitPromptSource !== "prompt-list" && hasReusablePrompt && !hasReusablePromptList)
+            ? "manual"
+            : "prompt-list";
+        promptSource.value = requestedPromptSource;
+      }
+      if (promptListSelect && String(reusePrefill.promptListId || "").trim()) {
+        const requestedListId = String(reusePrefill.promptListId || "").trim();
+        if (Array.from(promptListSelect.options).some((option) => option.value === requestedListId)) {
+          promptListSelect.value = requestedListId;
+        }
+      }
+      if (manualPrompt && typeof reusePrefill.prompt === "string") {
+        manualPrompt.value = reusePrefill.prompt;
+      }
+      if (imageCount && Number.isFinite(Number(reusePrefill.imageCount))) {
+        imageCount.value = String(Math.max(1, Math.floor(Number(reusePrefill.imageCount))));
+      }
+      const stylePresetSelect = form.querySelector('select[name="stylePresetId"]');
+      const customTagInput = form.querySelector('input[name="customTag"]');
+      const aspectRatioSelect = form.querySelector('select[name="aspectRatio"]');
+      if (modelSelect && String(reusePrefill.model || "").trim()) {
+        const requestedModel = String(reusePrefill.model || "").trim();
+        if (Array.from(modelSelect.options).some((option) => option.value === requestedModel)) {
+          modelSelect.value = requestedModel;
+        }
+      }
+      if (stylePresetSelect && String(reusePrefill.stylePresetId || "").trim()) {
+        const requestedStyle = String(reusePrefill.stylePresetId || "").trim();
+        if (Array.from(stylePresetSelect.options).some((option) => option.value === requestedStyle)) {
+          stylePresetSelect.value = requestedStyle;
+        }
+      }
+      if (customTagInput && typeof reusePrefill.customTag === "string") {
+        customTagInput.value = reusePrefill.customTag;
+      }
+      if (aspectRatioSelect && String(reusePrefill.aspectRatio || "").trim()) {
+        const requestedRatio = String(reusePrefill.aspectRatio || "").trim();
+        if (Array.from(aspectRatioSelect.options).some((option) => option.value === requestedRatio)) {
+          aspectRatioSelect.value = requestedRatio;
+        }
+      }
+
+      syncAllLoraRowsForModel();
+      if (loraRows) {
+        loraRows.innerHTML = "";
+        const reusableLoras = Array.isArray(reusePrefill.loras) ? reusePrefill.loras.slice(0, MAX_LORAS) : [];
+        reusableLoras.forEach((item) => {
+          const row = createLoraRow({
+            selectedId: String(item?.id || "").trim(),
+            weight: Number.isFinite(Number(item?.weight)) ? Number(item.weight) : 1,
+            selectedTriggers: normalizeSelectedTriggers(item?.trigger),
+          });
+          if (row) {
+            loraRows.appendChild(row);
+          }
+        });
+        if (loraRows.querySelectorAll("[data-lora-row='1']").length === 0) {
+          const fallbackRow = createLoraRow();
+          if (fallbackRow) {
+            loraRows.appendChild(fallbackRow);
+          }
+        }
+      }
+      syncLoraControls();
+    };
+
+    applyReusePrefill();
+
+    if (loraRows && loraRows.querySelectorAll("[data-lora-row='1']").length === 0) {
+      const initialRow = createLoraRow();
+      if (initialRow) {
+        loraRows.appendChild(initialRow);
+      }
+    }
+
+    syncPromptSource();
+    syncIterateAvailability();
+    syncAllLoraRowsForModel();
+    syncLoraControls();
+  })();
+</script>
+<%- include("../partials/foot") %>

@@ -1,0 +1,28 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Runtime data
+app/data/
+data/
+outputs/
+jobs/
+uploads/
+temp/
+*.sqlite
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+secrets/*.yaml
+secrets/*.env
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+deploy/kubernetes/secret.yaml

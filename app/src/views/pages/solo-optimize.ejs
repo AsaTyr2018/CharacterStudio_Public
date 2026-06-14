@@ -1,0 +1,179 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const maintenanceTitle = "Maintenance Mode active";
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="form-panel compact-form-panel">
+    <form action="/optimize/solo" method="post" enctype="multipart/form-data" class="stack-form modern-form">
+      <label>
+        <span>Source Image</span>
+        <input
+          id="solo-optimize-image-input"
+          class="visually-hidden-input"
+          type="file"
+          name="image"
+          accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+          required
+        />
+        <div
+          class="upload-dropzone"
+          id="solo-optimize-dropzone"
+          aria-label="Select a source image by click or drag and drop"
+        >
+          <strong>Drop image here</strong>
+          <span>or click to open the file browser</span>
+          <small>PNG, JPG, JPEG, WEBP, BMP</small>
+          <small id="solo-optimize-file-name" class="muted">No file selected</small>
+        </div>
+        <input type="hidden" name="sourceWidth" id="solo-optimize-source-width" value="" />
+        <input type="hidden" name="sourceHeight" id="solo-optimize-source-height" value="" />
+      </label>
+
+      <label>
+        <span>Prompt <span class="info-tip" data-tooltip="Directly describe the desired edit for this one image. This bypasses prompt-list expansion and produces one job-specific result set.">?</span></span>
+        <textarea
+          name="prompt"
+          rows="4"
+          placeholder="Describe the desired edit for this one image"
+          required
+        ></textarea>
+      </label>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Custom Tag <span class="info-tip" data-tooltip="Optional steering prefix for prompt amplification. Qwen is naturally strong with human subjects, but weaker with niches like furry characters or robots. Use a custom tag to push the model more deliberately toward those domains.">?</span></span>
+          <input type="text" name="customTag" placeholder="Optional prefix before the prompt" />
+        </label>
+      </div>
+
+      <label>
+        <span>LoRA <span class="info-tip" data-tooltip="Optional LoRA selection for this solo optimize job. Public LoRAs are shared, private LoRAs stay visible only to their uploader and admins.">?</span></span>
+        <select name="loraId">
+          <option value="">No LoRA</option>
+          <% (loras || []).forEach((lora) => { %>
+            <option value="<%= lora.id %>"><%= lora.displayName || lora.name %><%= lora.isPublic ? ' [public]' : ' [private]' %></option>
+          <% }) %>
+        </select>
+      </label>
+
+      <section class="option-group">
+        <div class="option-group-head">
+          <strong>Options</strong>
+          <span class="muted">Compact runtime controls for this job.</span>
+        </div>
+        <div class="option-grid">
+          <label class="option-card">
+            <input type="checkbox" name="expandOnly" value="1" />
+            <span class="option-copy">
+              <strong>Optimize Only</strong>
+              <small>Skip cleanup and use the source image directly.</small>
+            </span>
+          </label>
+
+          <label class="option-card">
+            <input type="checkbox" name="preserveSourceRatio" value="1" />
+            <span class="option-copy">
+              <strong>Preserve Source Ratio</strong>
+              <small>Keep the original aspect ratio inside cleanup and variant target boxes.</small>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="form-submit-row">
+        <% if (maintenanceModeActive) { %>
+          <span title="<%= maintenanceTitle %>">
+            <button class="button button-large" type="submit" disabled>Start Solo Optimize Job</button>
+          </span>
+        <% } else { %>
+          <button class="button button-large" type="submit">Start Solo Optimize Job</button>
+        <% } %>
+      </div>
+    </form>
+  </section>
+</main>
+<script>
+  (() => {
+    const input = document.getElementById("solo-optimize-image-input");
+    const dropzone = document.getElementById("solo-optimize-dropzone");
+    const fileNameNode = document.getElementById("solo-optimize-file-name");
+    const widthInput = document.getElementById("solo-optimize-source-width");
+    const heightInput = document.getElementById("solo-optimize-source-height");
+
+    if (!input || !dropzone || !fileNameNode || !widthInput || !heightInput) {
+      return;
+    }
+
+    const resetImageSize = () => {
+      widthInput.value = "";
+      heightInput.value = "";
+    };
+
+    const updateImageSize = (file) => {
+      resetImageSize();
+      if (!file) {
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        widthInput.value = String(image.naturalWidth || "");
+        heightInput.value = String(image.naturalHeight || "");
+        URL.revokeObjectURL(objectUrl);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+      };
+      image.src = objectUrl;
+    };
+
+    const updateFileName = () => {
+      const file = input.files && input.files[0];
+      fileNameNode.textContent = file ? `Selected: ${file.name}` : "No file selected";
+      dropzone.classList.toggle("has-file", Boolean(file));
+      updateImageSize(file || null);
+    };
+
+    const setSingleFile = (file) => {
+      if (!file) {
+        return;
+      }
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        updateFileName();
+      } catch {
+        // Ignore browsers that block programmatic assignment.
+      }
+    };
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-dragover");
+      });
+    });
+
+    ["dragleave", "dragend", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("is-dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (!files || files.length === 0) {
+        return;
+      }
+      setSingleFile(files[0]);
+    });
+
+    input.addEventListener("change", updateFileName);
+    updateFileName();
+  })();
+</script>
+<%- include("../partials/foot") %>

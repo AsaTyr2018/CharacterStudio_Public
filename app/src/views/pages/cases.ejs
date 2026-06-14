@@ -1,0 +1,132 @@
+<%
+  const isAdminView = currentUser?.role === "admin";
+  const activeUserId = String(targetUser?.id || "").trim();
+  const selectedCaseId = String(activeCaseId || "").trim();
+  const caseList = Array.isArray(cases) ? cases : [];
+  const artifactList = Array.isArray(caseArtifacts) ? caseArtifacts : [];
+  const selectedCase = activeCase || null;
+
+  const buildCasesHref = (caseId = "") => {
+    const params = new URLSearchParams();
+    if (isAdminView && activeUserId && String(currentUser?.id || "").trim() !== activeUserId) {
+      params.set("userId", activeUserId);
+    }
+    if (caseId) {
+      params.set("caseId", caseId);
+    }
+    const query = params.toString();
+    return sitePath(`/cases${query ? `?${query}` : ""}`);
+  };
+
+  const currentCasesHref = buildCasesHref(selectedCaseId);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="panel-card">
+    <div class="section-head">
+      <div>
+        <h1>Cases</h1>
+        <p class="muted">Akte pro Quellbild. Hier bleiben Artefakte auch dann erhalten, wenn Jobs gelöscht werden.</p>
+      </div>
+      <div class="upload-center-head-actions">
+        <% if (isAdminView) { %>
+          <form method="get" action="<%= sitePath('/cases') %>" class="upload-center-user-switch">
+            <% if (selectedCaseId) { %><input type="hidden" name="caseId" value="<%= selectedCaseId %>" /><% } %>
+            <label>
+              <span>Library View</span>
+              <select name="userId" onchange="this.form.submit()">
+                <% (adminVisibleUsers || []).forEach((user) => { %>
+                  <option value="<%= user.id %>" <%= String(user.id || "").trim() === activeUserId ? "selected" : "" %>><%= user.username %></option>
+                <% }) %>
+              </select>
+            </label>
+          </form>
+        <% } %>
+        <a class="button button-small" href="<%= sitePath('/file-center') %>">Open File Center</a>
+      </div>
+    </div>
+
+    <% if (isForeignView) { %>
+      <div class="notice">Admin view active for <strong><%= targetUser?.username %></strong>.</div>
+    <% } %>
+
+    <div style="display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:1rem;align-items:start;">
+      <aside class="panel-card" style="margin:0;">
+        <h2 style="margin-top:0;">Case List</h2>
+        <% if (!caseList.length) { %>
+          <p class="muted">No cases yet.</p>
+        <% } else { %>
+          <div style="display:flex;flex-direction:column;gap:.5rem;">
+            <% caseList.forEach((entry) => { %>
+              <% const isActive = String(entry.id || "") === selectedCaseId; %>
+              <a
+                href="<%= buildCasesHref(entry.id) %>"
+                class="button button-small <%= isActive ? '' : 'button-secondary' %>"
+                style="text-align:left;justify-content:space-between;gap:.75rem;"
+              >
+                <span style="min-width:0;display:flex;flex-direction:column;">
+                  <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= entry.title || "Untitled" %></strong>
+                  <small class="muted">Updated <%= formatDate(entry.updated_at || entry.updatedAt) %></small>
+                </span>
+                <span><%= Number(entry.artifact_count || 0) %></span>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+      </aside>
+
+      <section class="panel-card" style="margin:0;">
+        <% if (!selectedCase) { %>
+          <h2 style="margin-top:0;">Select a case</h2>
+          <p class="muted">Choose a case on the left to inspect and manage artifacts.</p>
+        <% } else { %>
+          <div class="section-head" style="padding:0 0 .75rem 0;">
+            <div>
+              <h2 style="margin:0;"><%= selectedCase.title || "Untitled" %></h2>
+              <p class="muted" style="margin:.35rem 0 0 0;">
+                Created <%= formatDate(selectedCase.created_at || selectedCase.createdAt) %>
+                · Updated <%= formatDate(selectedCase.updated_at || selectedCase.updatedAt) %>
+              </p>
+              <% if (selectedCase.source_original_name) { %>
+                <p class="muted" style="margin:.35rem 0 0 0;">Source: <strong><%= selectedCase.source_original_name %></strong></p>
+              <% } %>
+            </div>
+          </div>
+
+          <% if (!artifactList.length) { %>
+            <p class="muted">No artifacts recorded for this case.</p>
+          <% } else { %>
+            <div style="display:flex;flex-direction:column;gap:.5rem;">
+              <% artifactList.forEach((artifact) => { %>
+                <article class="job-row" style="display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start;">
+                  <div style="min-width:0;">
+                    <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= artifact.file_name || artifact.fileName || "artifact" %></strong>
+                    <small class="muted">
+                      <%= artifact.kind || "artifact" %>
+                      <% if (artifact.mime_type) { %>· <%= artifact.mime_type %><% } %>
+                      <% if (Number.isFinite(Number(artifact.size_bytes))) { %>· <%= Number(artifact.size_bytes).toLocaleString() %> bytes<% } %>
+                    </small>
+                    <small class="muted" style="display:block;">Added <%= formatDate(artifact.created_at || artifact.createdAt) %></small>
+                  </div>
+                  <div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;">
+                    <a class="button button-small button-secondary" href="<%= sitePath(`/cases/${encodeURIComponent(selectedCase.id)}/artifacts/${encodeURIComponent(artifact.id)}`) %>">Open</a>
+                    <a class="button button-small button-secondary" href="<%= sitePath(`/cases/${encodeURIComponent(selectedCase.id)}/artifacts/${encodeURIComponent(artifact.id)}?download=1`) %>">Download</a>
+                    <form method="post" action="<%= sitePath(`/cases/${encodeURIComponent(selectedCase.id)}/artifacts/${encodeURIComponent(artifact.id)}/delete`) %>" onsubmit="return confirm('Delete this case artifact permanently?');">
+                      <% if (isAdminView && activeUserId && String(currentUser?.id || '').trim() !== activeUserId) { %>
+                        <input type="hidden" name="userId" value="<%= activeUserId %>" />
+                      <% } %>
+                      <input type="hidden" name="caseId" value="<%= selectedCase.id %>" />
+                      <button class="button button-small button-danger" type="submit">Delete</button>
+                    </form>
+                  </div>
+                </article>
+              <% }) %>
+            </div>
+          <% } %>
+        <% } %>
+      </section>
+    </div>
+  </section>
+</main>
+<%- include("../partials/foot") %>

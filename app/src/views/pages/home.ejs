@@ -1,0 +1,114 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell dashboard-shell">
+  <section class="workspace-head panel-card compact-panel dashboard-hero">
+    <div>
+      <p class="eyebrow">Workspace</p>
+      <h1>Character Studio</h1>
+      <p class="lede">Current workload, queue pressure and backend state.</p>
+    </div>
+    <div class="hero-grid dashboard-stat-strip">
+      <article class="stat-card">
+        <span>Running</span>
+        <strong><%= stats.runningJobs %></strong>
+      </article>
+      <article class="stat-card">
+        <span>Queued</span>
+        <strong><%= stats.queuedJobs %></strong>
+      </article>
+      <article class="stat-card">
+        <span>Review Window</span>
+        <strong><%= stats.retainedJobs %></strong>
+      </article>
+      <article class="stat-card">
+        <span>Completed</span>
+        <strong><%= stats.completedJobs %></strong>
+      </article>
+      <article class="stat-card">
+        <span>Failed</span>
+        <strong><%= stats.failedJobs %></strong>
+      </article>
+      <article class="stat-card">
+        <span>Jobs Total</span>
+        <strong><%= stats.jobs %></strong>
+      </article>
+    </div>
+  </section>
+
+  <section class="two-column dashboard-main-grid">
+    <article class="panel-card">
+      <div class="section-head">
+        <h2>Active Jobs</h2>
+        <a href="/jobs">All Jobs</a>
+      </div>
+      <% if (activeJobs.length === 0) { %>
+        <p class="muted">No running or queued jobs.</p>
+      <% } else { %>
+        <div class="list-table">
+          <% activeJobs.forEach((job) => { %>
+            <a class="list-row" href="/jobs/<%= job.id %>">
+              <div>
+                <strong><%= job.title %></strong>
+                <span><%= job.type %></span>
+              </div>
+              <div>
+                <strong class="status status-<%= job.status %>"><%= job.status %></strong>
+                <span><%= formatDate(job.createdAt) %></span>
+              </div>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+    </article>
+
+    <article class="panel-card">
+      <div class="section-head">
+        <h2>System Status</h2>
+        <a href="/config">Config</a>
+      </div>
+      <div class="status-grid dashboard-status-grid">
+        <article class="status-card">
+          <span>Backend</span>
+          <strong class="status status-<%= comfyStatus?.tone || 'danger' %>"><%= comfyStatus?.valueText || 'No host' %></strong>
+          <p><%= comfyStatus?.title || 'No data available.' %></p>
+        </article>
+        <article class="status-card">
+          <span>Jobs Total</span>
+          <strong><%= stats.jobs %></strong>
+          <p><%= stats.completedJobs %> completed, <%= stats.failedJobs %> failed, <%= stats.canceledJobs %> canceled.</p>
+        </article>
+        <article class="status-card">
+          <span>Prompt Lists</span>
+          <strong><%= stats.promptLists %></strong>
+          <p>Reusable prompt sources for optimize runs.</p>
+        </article>
+      </div>
+    </article>
+  </section>
+
+  <section class="panel-card compact-panel dashboard-history-panel">
+    <div class="section-head">
+      <h2>Recent Finished Jobs</h2>
+      <a href="/jobs">All Jobs</a>
+    </div>
+    <% if (recentJobs.length === 0) { %>
+      <p class="muted">No finished job history yet.</p>
+    <% } else { %>
+      <div class="list-table">
+        <% recentJobs.forEach((job) => { %>
+          <a class="list-row" href="/jobs/<%= job.id %>">
+            <div>
+              <strong><%= job.title %></strong>
+              <span><%= job.type %></span>
+            </div>
+            <div>
+              <strong class="status status-<%= job.status %>"><%= job.status %></strong>
+              <span><%= formatDate(job.createdAt) %></span>
+            </div>
+          </a>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</main>
+<%- include("../partials/foot") %>

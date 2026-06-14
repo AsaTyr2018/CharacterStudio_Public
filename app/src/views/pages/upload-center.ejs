@@ -1,0 +1,569 @@
+<%
+  const isAdminView = currentUser?.role === "admin";
+  const activeUserId = String(targetUser?.id || "").trim();
+  const activeSendTo = String(sendTo || "").trim();
+  const activeSendRole = String(sendRole || "").trim();
+  const selectedFolderId = String(activeFolderId || "").trim();
+  const folderList = Array.isArray(folders) ? folders : [];
+  const baseFusionQuery = [];
+  if (returnQuery?.baseUploadCenterAssetId) {
+    baseFusionQuery.push(`baseUploadCenterAssetId=${encodeURIComponent(returnQuery.baseUploadCenterAssetId)}`);
+  }
+  if (returnQuery?.referenceUploadCenterAssetId) {
+    baseFusionQuery.push(`referenceUploadCenterAssetId=${encodeURIComponent(returnQuery.referenceUploadCenterAssetId)}`);
+  }
+  const baseFusionQueryString = baseFusionQuery.length ? `&${baseFusionQuery.join("&")}` : "";
+
+  const buildFusionReturnHref = (assetId, role) => {
+    if (role === "base") {
+      return sitePath(`/fusion?baseUploadCenterAssetId=${encodeURIComponent(assetId)}${baseFusionQueryString}`);
+    }
+    return sitePath(`/fusion?referenceUploadCenterAssetId=${encodeURIComponent(assetId)}${baseFusionQueryString}`);
+  };
+
+  const baseUploadCenterQuery = [];
+  if (isAdminView && activeUserId) {
+    baseUploadCenterQuery.push(`userId=${encodeURIComponent(activeUserId)}`);
+  }
+  if (activeSendTo) {
+    baseUploadCenterQuery.push(`sendTo=${encodeURIComponent(activeSendTo)}`);
+  }
+  if (activeSendRole) {
+    baseUploadCenterQuery.push(`sendRole=${encodeURIComponent(activeSendRole)}`);
+  }
+  if (returnQuery?.baseUploadCenterAssetId) {
+    baseUploadCenterQuery.push(`baseUploadCenterAssetId=${encodeURIComponent(returnQuery.baseUploadCenterAssetId)}`);
+  }
+  if (returnQuery?.referenceUploadCenterAssetId) {
+    baseUploadCenterQuery.push(`referenceUploadCenterAssetId=${encodeURIComponent(returnQuery.referenceUploadCenterAssetId)}`);
+  }
+
+  const buildUploadCenterHref = (folderId = "") => {
+    const params = [...baseUploadCenterQuery];
+    if (folderId) {
+      params.push(`folderId=${encodeURIComponent(folderId)}`);
+    }
+    return sitePath(`/upload-center${params.length ? `?${params.join("&")}` : ""}`);
+  };
+
+  const buildCaseHref = (caseId = "") => {
+    const normalizedCaseId = String(caseId || "").trim();
+    if (!normalizedCaseId) {
+      return "";
+    }
+    const params = [`caseId=${encodeURIComponent(normalizedCaseId)}`];
+    if (isAdminView && activeUserId) {
+      params.push(`userId=${encodeURIComponent(activeUserId)}`);
+    }
+    return sitePath(`/cases?${params.join("&")}`);
+  };
+
+  const contextParams = [...baseUploadCenterQuery];
+  if (selectedFolderId) {
+    contextParams.push(`folderId=${encodeURIComponent(selectedFolderId)}`);
+  }
+  const uploadCenterContextQueryString = contextParams.length ? `?${contextParams.join("&")}` : "";
+  const uploadTargetFolderId = selectedFolderId && selectedFolderId !== "__unfiled__" ? selectedFolderId : "";
+  const visibleAssets = Array.isArray(assets) ? assets : [];
+  const totalAssetsCount = Number(allAssetsCount || visibleAssets.length || 0);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell upload-center-page-shell">
+  <section class="panel-card upload-center-shell">
+    <div class="section-head upload-center-head">
+      <div>
+        <h1>File Center</h1>
+        <p class="muted">Central user-owned image repository. Upload once, then send to tools or track everything in Cases.</p>
+        <div class="upload-center-inline-meta">
+          <span><strong><%= totalAssetsCount %></strong> stored image<%= totalAssetsCount === 1 ? "" : "s" %></span>
+          <% if (targetUser?.username) { %>
+            <span>Library: <strong><%= targetUser.username %></strong></span>
+          <% } %>
+        </div>
+      </div>
+      <div class="upload-center-head-actions">
+        <% if (isAdminView) { %>
+          <form method="get" action="<%= sitePath('/file-center') %>" class="upload-center-user-switch">
+            <% if (activeSendTo) { %><input type="hidden" name="sendTo" value="<%= activeSendTo %>" /><% } %>
+            <% if (activeSendRole) { %><input type="hidden" name="sendRole" value="<%= activeSendRole %>" /><% } %>
+            <% if (returnQuery?.baseUploadCenterAssetId) { %><input type="hidden" name="baseUploadCenterAssetId" value="<%= returnQuery.baseUploadCenterAssetId %>" /><% } %>
+            <% if (returnQuery?.referenceUploadCenterAssetId) { %><input type="hidden" name="referenceUploadCenterAssetId" value="<%= returnQuery.referenceUploadCenterAssetId %>" /><% } %>
+            <% if (selectedFolderId) { %><input type="hidden" name="folderId" value="<%= selectedFolderId %>" /><% } %>
+            <label>
+              <span>Library View</span>
+              <select name="userId" onchange="this.form.submit()">
+                <% (adminVisibleUsers || []).forEach((user) => { %>
+                  <option value="<%= user.id %>" <%= String(user.id || "").trim() === activeUserId ? "selected" : "" %>><%= user.username %></option>
+                <% }) %>
+              </select>
+            </label>
+          </form>
+        <% } %>
+        <form class="upload-center-upload-form" id="upload-center-upload-form" action="<%= sitePath(`/upload-center/upload${uploadCenterContextQueryString}`) %>" method="post" enctype="multipart/form-data">
+          <% if (uploadTargetFolderId) { %>
+            <input type="hidden" name="folderId" value="<%= uploadTargetFolderId %>" />
+          <% } %>
+          <input id="upload-center-input" class="visually-hidden-input" type="file" name="images" accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif" multiple />
+          <div class="upload-center-dropzone" id="upload-center-dropzone" tabindex="0" role="button" aria-label="Upload images to upload center">
+            <strong>Drop images here or click to browse</strong>
+            <span class="muted" id="upload-center-file-state">PNG, JPG, WEBP, BMP, HEIC</span>
+            <span class="muted">Max files allowed: 24</span>
+          </div>
+          <div class="upload-center-upload-actions">
+            <button class="button" type="button" id="upload-center-open-button">Choose Images</button>
+            <button class="button button-secondary" type="submit" id="upload-center-submit-button" disabled>Store in File Center</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <% if (isForeignView) { %>
+      <div class="notice upload-center-notice">Admin view active for <strong><%= targetUser?.username %></strong>.</div>
+    <% } %>
+
+    <section class="upload-center-folder-strip" aria-label="File Center folders">
+      <form class="upload-center-folder-create" method="post" action="<%= sitePath(`/upload-center/folders${uploadCenterContextQueryString}`) %>">
+        <input type="text" name="name" maxlength="72" placeholder="New folder" required />
+        <button class="button button-small" type="submit">Create Folder</button>
+      </form>
+      <div class="upload-center-folder-chips" id="upload-center-folder-chips">
+        <a
+          class="upload-center-folder-chip <%= selectedFolderId ? '' : 'is-active' %>"
+          href="<%= buildUploadCenterHref('') %>"
+        >All (<%= totalAssetsCount %>)</a>
+        <a
+          class="upload-center-folder-chip <%= selectedFolderId === '__unfiled__' ? 'is-active' : '' %>"
+          href="<%= buildUploadCenterHref('__unfiled__') %>"
+          data-folder-drop-target=""
+        >Unfiled</a>
+        <% folderList.forEach((folder) => { %>
+          <a
+            class="upload-center-folder-chip <%= selectedFolderId === String(folder.id || '') ? 'is-active' : '' %>"
+            href="<%= buildUploadCenterHref(folder.id) %>"
+            data-folder-drop-target="<%= folder.id %>"
+          ><%= folder.name %></a>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="upload-center-bulk-bar" id="upload-center-bulk-bar" hidden>
+      <div class="upload-center-bulk-meta">
+        <strong id="upload-center-selected-count">0</strong> selected
+      </div>
+      <div class="upload-center-bulk-actions">
+        <label>
+          <span class="muted">Move to folder</span>
+          <select id="upload-center-bulk-folder-select">
+            <option value="">Unfiled</option>
+            <% folderList.forEach((folder) => { %>
+              <option value="<%= folder.id %>"><%= folder.name %></option>
+            <% }) %>
+          </select>
+        </label>
+        <button class="button button-small" type="button" id="upload-center-bulk-move-button">Move</button>
+        <button class="button button-small button-danger" type="button" id="upload-center-bulk-delete-button">Delete Selected</button>
+        <button class="button button-small button-secondary" type="button" id="upload-center-clear-selection">Clear</button>
+      </div>
+    </section>
+
+    <% if (!visibleAssets.length) { %>
+      <div class="upload-center-empty-state">
+        <strong>No images in this view yet.</strong>
+        <span class="muted">Upload images here and use this page as the primary entry point for I2I, Fusion, Canvas, I2V and I23D.</span>
+      </div>
+    <% } else { %>
+      <div class="upload-center-grid">
+        <% visibleAssets.forEach((asset) => { %>
+          <article class="upload-center-card" draggable="true" data-asset-id="<%= asset.id %>">
+            <label class="upload-center-card-select">
+              <input type="checkbox" class="upload-center-select" value="<%= asset.id %>" />
+              <span>Select</span>
+            </label>
+            <button
+              class="upload-center-preview"
+              type="button"
+              data-preview-src="<%= sitePath(`/upload-center/assets/${encodeURIComponent(asset.id)}`) %>"
+              data-preview-caption="<%= asset.originalName %>"
+            >
+              <img src="<%= sitePath(`/upload-center/assets/${encodeURIComponent(asset.id)}?variant=thumb`) %>" alt="<%= asset.originalName %>" loading="lazy" />
+            </button>
+
+            <div class="upload-center-card-body">
+              <div class="upload-center-meta-row">
+                <div class="upload-center-meta">
+                  <strong title="<%= asset.originalName %>"><%= asset.originalName %></strong>
+                  <small class="muted"><%= formatDate(asset.createdAt) %></small>
+                  <% if (asset.caseId) { %>
+                    <small><a href="<%= buildCaseHref(asset.caseId) %>">Case: <%= String(asset.caseId).slice(0, 8) %></a></small>
+                  <% } else { %>
+                    <small class="muted">Case pending</small>
+                  <% } %>
+                </div>
+                <details class="action-menu upload-center-action-menu">
+                  <summary class="action-menu-trigger" aria-label="Open image actions">...</summary>
+                  <div class="action-menu-panel">
+                    <% if (activeSendTo === "fusion" && (activeSendRole === "base" || activeSendRole === "reference")) { %>
+                      <a class="action-menu-link" href="<%= buildFusionReturnHref(asset.id, activeSendRole) %>">
+                        <%= activeSendRole === "base" ? "Use as Fusion Base" : "Use as Fusion Reference" %>
+                      </a>
+                    <% } %>
+                    <button
+                      class="button-link action-menu-link"
+                      type="button"
+                      data-upload-center-rename
+                      data-asset-id="<%= asset.id %>"
+                      data-current-name="<%= asset.originalName %>"
+                    >
+                      Rename
+                    </button>
+                    <a class="action-menu-link" href="<%= sitePath(`/expand?uploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Send to I2I</a>
+                    <% if (canUseCanvasEditor) { %>
+                      <a class="action-menu-link" href="<%= sitePath(`/canvas-v2?uploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Send to Canvas</a>
+                    <% } %>
+                    <% if (canUseImageFusion) { %>
+                      <a class="action-menu-link" href="<%= sitePath(`/fusion?baseUploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Fusion Base</a>
+                      <a class="action-menu-link" href="<%= sitePath(`/fusion?referenceUploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Fusion Ref</a>
+                    <% } %>
+                    <% if (canUseI2V) { %>
+                      <a class="action-menu-link" href="<%= sitePath(`/i2v?uploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Send to I2V</a>
+                    <% } %>
+                    <% if (canUseI23D) { %>
+                      <a class="action-menu-link" href="<%= sitePath(`/i23d?uploadCenterAssetId=${encodeURIComponent(asset.id)}`) %>">Send to I23D</a>
+                    <% } %>
+                    <form action="<%= sitePath(`/upload-center/${encodeURIComponent(asset.id)}/delete${uploadCenterContextQueryString}`) %>" method="post" class="upload-center-delete-form">
+                      <button class="button-link action-menu-link danger-link" type="submit">Delete</button>
+                    </form>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</main>
+<form id="upload-center-rename-form" method="post" hidden>
+  <input type="hidden" name="name" id="upload-center-rename-input" />
+</form>
+<form id="upload-center-bulk-delete-form" method="post" action="<%= sitePath(`/upload-center/assets/bulk-delete${uploadCenterContextQueryString}`) %>" hidden>
+  <input type="hidden" name="assetIds" id="upload-center-bulk-delete-ids" />
+</form>
+<form id="upload-center-bulk-move-form" method="post" action="<%= sitePath(`/upload-center/assets/bulk-move${uploadCenterContextQueryString}`) %>" hidden>
+  <input type="hidden" name="assetIds" id="upload-center-bulk-move-ids" />
+  <input type="hidden" name="folderId" id="upload-center-bulk-move-folder" />
+</form>
+<div class="lightbox" id="upload-center-lightbox" hidden>
+  <button class="lightbox-close" type="button" aria-label="Close preview">Close</button>
+  <figure class="lightbox-content">
+    <img id="upload-center-lightbox-image" src="" alt="" />
+    <figcaption id="upload-center-lightbox-caption"></figcaption>
+  </figure>
+</div>
+<script>
+  (() => {
+    const input = document.getElementById("upload-center-input");
+    const openButton = document.getElementById("upload-center-open-button");
+    const submitButton = document.getElementById("upload-center-submit-button");
+    const stateNode = document.getElementById("upload-center-file-state");
+    const dropzone = document.getElementById("upload-center-dropzone");
+    const lightbox = document.getElementById("upload-center-lightbox");
+    const lightboxImage = document.getElementById("upload-center-lightbox-image");
+    const lightboxCaption = document.getElementById("upload-center-lightbox-caption");
+    const renameForm = document.getElementById("upload-center-rename-form");
+    const renameInput = document.getElementById("upload-center-rename-input");
+    const actionMenus = Array.from(document.querySelectorAll(".upload-center-action-menu"));
+    const selectBoxes = Array.from(document.querySelectorAll(".upload-center-select"));
+    const bulkBar = document.getElementById("upload-center-bulk-bar");
+    const selectedCountNode = document.getElementById("upload-center-selected-count");
+    const clearSelectionButton = document.getElementById("upload-center-clear-selection");
+    const bulkDeleteButton = document.getElementById("upload-center-bulk-delete-button");
+    const bulkDeleteForm = document.getElementById("upload-center-bulk-delete-form");
+    const bulkDeleteIds = document.getElementById("upload-center-bulk-delete-ids");
+    const bulkMoveButton = document.getElementById("upload-center-bulk-move-button");
+    const bulkMoveForm = document.getElementById("upload-center-bulk-move-form");
+    const bulkMoveIds = document.getElementById("upload-center-bulk-move-ids");
+    const bulkMoveFolder = document.getElementById("upload-center-bulk-move-folder");
+    const bulkMoveFolderSelect = document.getElementById("upload-center-bulk-folder-select");
+    const cards = Array.from(document.querySelectorAll(".upload-center-card"));
+    const folderDropTargets = Array.from(document.querySelectorAll("[data-folder-drop-target]"));
+
+    const closeActionMenus = (exceptMenu = null) => {
+      actionMenus.forEach((menu) => {
+        if (menu !== exceptMenu) {
+          menu.removeAttribute("open");
+        }
+      });
+    };
+
+    actionMenus.forEach((menu) => {
+      menu.addEventListener("toggle", () => {
+        if (menu.open) {
+          closeActionMenus(menu);
+        }
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (event.target.closest(".upload-center-action-menu")) {
+        return;
+      }
+      closeActionMenus();
+    });
+
+    if (openButton && input) {
+      openButton.addEventListener("click", () => input.click());
+    }
+
+    if (dropzone && input) {
+      dropzone.addEventListener("click", () => input.click());
+      dropzone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          input.click();
+        }
+      });
+    }
+
+    const assignFiles = (files) => {
+      if (!input || !files?.length) {
+        return;
+      }
+      const normalizedFiles = Array.from(files).slice(0, 24);
+      const transfer = new DataTransfer();
+      normalizedFiles.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+      syncState();
+    };
+
+    const syncState = () => {
+      const files = Array.from(input?.files || []);
+      if (!stateNode || !submitButton) {
+        return;
+      }
+      if (!files.length) {
+        stateNode.textContent = "PNG, JPG, WEBP, BMP, HEIC";
+        submitButton.disabled = true;
+        dropzone?.classList.remove("is-drag-active");
+        return;
+      }
+      stateNode.textContent = `${files.length} image${files.length === 1 ? "" : "s"} selected`;
+      submitButton.disabled = false;
+    };
+
+    const getSelectedIds = () => {
+      return selectBoxes.filter((node) => node.checked).map((node) => node.value);
+    };
+
+    const syncSelectedState = () => {
+      const selectedIds = getSelectedIds();
+      cards.forEach((card) => {
+        const cardId = card.dataset.assetId || "";
+        card.classList.toggle("is-selected", selectedIds.includes(cardId));
+      });
+      if (selectedCountNode) {
+        selectedCountNode.textContent = String(selectedIds.length);
+      }
+      if (bulkBar) {
+        bulkBar.hidden = selectedIds.length === 0;
+      }
+      return selectedIds;
+    };
+
+    const clearSelection = () => {
+      selectBoxes.forEach((node) => {
+        node.checked = false;
+      });
+      syncSelectedState();
+    };
+
+    input?.addEventListener("change", syncState);
+    syncState();
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone?.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-drag-active");
+      });
+    });
+
+    ["dragleave", "dragend", "drop"].forEach((eventName) => {
+      dropzone?.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        if (eventName !== "drop") {
+          dropzone.classList.remove("is-drag-active");
+        }
+      });
+    });
+
+    dropzone?.addEventListener("drop", (event) => {
+      const files = Array.from(event.dataTransfer?.files || []).filter((file) => String(file.type || "").startsWith("image/"));
+      dropzone.classList.remove("is-drag-active");
+      assignFiles(files);
+    });
+
+    const closeLightbox = () => {
+      if (!lightbox || !lightboxImage || !lightboxCaption) {
+        return;
+      }
+      lightbox.hidden = true;
+      lightboxImage.src = "";
+      lightboxImage.alt = "";
+      lightboxCaption.textContent = "";
+    };
+
+    document.querySelectorAll(".upload-center-preview").forEach((button) => {
+      button.addEventListener("click", () => {
+        closeActionMenus();
+        const src = button.dataset.previewSrc || "";
+        const caption = button.dataset.previewCaption || "";
+        if (!src || !lightbox || !lightboxImage || !lightboxCaption) {
+          return;
+        }
+        lightboxImage.src = src;
+        lightboxImage.alt = caption;
+        lightboxCaption.textContent = caption;
+        lightbox.hidden = false;
+      });
+    });
+
+    lightbox?.addEventListener("click", (event) => {
+      if (event.target === lightbox || event.target.closest(".lightbox-close")) {
+        closeLightbox();
+      }
+    });
+
+    selectBoxes.forEach((box) => {
+      box.addEventListener("change", syncSelectedState);
+    });
+
+    clearSelectionButton?.addEventListener("click", () => {
+      clearSelection();
+    });
+
+    bulkDeleteButton?.addEventListener("click", () => {
+      const selectedIds = syncSelectedState();
+      if (!selectedIds.length || !bulkDeleteForm || !bulkDeleteIds) {
+        return;
+      }
+      if (!window.confirm(`Delete ${selectedIds.length} selected image${selectedIds.length === 1 ? "" : "s"}?`)) {
+        return;
+      }
+      bulkDeleteIds.value = selectedIds.join(",");
+      bulkDeleteForm.submit();
+    });
+
+    bulkMoveButton?.addEventListener("click", () => {
+      const selectedIds = syncSelectedState();
+      if (!selectedIds.length || !bulkMoveForm || !bulkMoveIds || !bulkMoveFolder) {
+        return;
+      }
+      bulkMoveIds.value = selectedIds.join(",");
+      bulkMoveFolder.value = String(bulkMoveFolderSelect?.value || "").trim();
+      bulkMoveForm.submit();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+      if (event.key === "Escape") {
+        closeActionMenus();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+        if (!event.target || !(event.target instanceof HTMLElement)) {
+          return;
+        }
+        if (event.target.closest("input, textarea, select")) {
+          return;
+        }
+        if (!selectBoxes.length) {
+          return;
+        }
+        event.preventDefault();
+        selectBoxes.forEach((box) => {
+          box.checked = true;
+        });
+        syncSelectedState();
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && getSelectedIds().length) {
+        if (!event.target || !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select")) {
+          return;
+        }
+        event.preventDefault();
+        bulkDeleteButton?.click();
+      }
+    });
+
+    document.querySelectorAll("[data-upload-center-rename]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const assetId = button.dataset.assetId || "";
+        const currentName = button.dataset.currentName || "";
+        if (!assetId || !renameForm || !renameInput) {
+          return;
+        }
+        const nextName = window.prompt("Rename image", currentName);
+        closeActionMenus();
+        if (nextName === null) {
+          return;
+        }
+        const trimmedName = String(nextName || "").trim();
+        if (!trimmedName || trimmedName === currentName) {
+          return;
+        }
+        renameForm.action = "<%= sitePath('/upload-center') %>/" + encodeURIComponent(assetId) + "/rename<%= uploadCenterContextQueryString %>";
+        renameInput.value = trimmedName;
+        renameForm.submit();
+      });
+    });
+
+    cards.forEach((card) => {
+      card.addEventListener("dragstart", (event) => {
+        const cardId = card.dataset.assetId || "";
+        const selectedIds = getSelectedIds();
+        const ids = selectedIds.includes(cardId) ? selectedIds : [cardId];
+        event.dataTransfer?.setData("text/upload-center-assets", JSON.stringify(ids));
+        event.dataTransfer?.setData("text/plain", ids.join(","));
+        card.classList.add("is-dragging");
+      });
+      card.addEventListener("dragend", () => {
+        card.classList.remove("is-dragging");
+      });
+    });
+
+    folderDropTargets.forEach((target) => {
+      target.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        target.classList.add("is-drop-target");
+      });
+      target.addEventListener("dragleave", () => {
+        target.classList.remove("is-drop-target");
+      });
+      target.addEventListener("drop", (event) => {
+        event.preventDefault();
+        target.classList.remove("is-drop-target");
+        const payload = event.dataTransfer?.getData("text/upload-center-assets") || "";
+        if (!payload || !bulkMoveForm || !bulkMoveIds || !bulkMoveFolder) {
+          return;
+        }
+        let ids = [];
+        try {
+          ids = JSON.parse(payload);
+        } catch {
+          ids = String(payload || "").split(",");
+        }
+        ids = Array.isArray(ids) ? ids.map((value) => String(value || "").trim()).filter(Boolean) : [];
+        if (!ids.length) {
+          return;
+        }
+        bulkMoveIds.value = ids.join(",");
+        bulkMoveFolder.value = String(target.dataset.folderDropTarget || "").trim();
+        bulkMoveForm.submit();
+      });
+    });
+
+    syncSelectedState();
+  })();
+</script>
+<%- include("../partials/foot") %>

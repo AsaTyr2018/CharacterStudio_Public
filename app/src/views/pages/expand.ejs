@@ -1,0 +1,645 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const adminOnlyGenerationBlocked = Boolean(generationBlockedForCurrentUser);
+  const canvasReservationActiveForCurrentUser = Boolean(canvasReservationBlocked);
+  const submitBlocked = maintenanceModeActive || adminOnlyGenerationBlocked || canvasReservationActiveForCurrentUser;
+  const reuseJobPrefill = reusePrefill && typeof reusePrefill === "object" ? reusePrefill : null;
+  const usesUploadCenterSource = Boolean(prefillSource?.uploadCenterAssetId);
+  const submitBlockTitle = maintenanceModeActive
+    ? "Maintenance Mode active"
+    : adminOnlyGenerationBlocked
+      ? (generationBlockMessage || "Admin-only mode active")
+      : "Canvas session reserved by another user";
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="form-panel compact-form-panel">
+    <form action="/expand" method="post" enctype="multipart/form-data" class="stack-form modern-form" id="i2i-form">
+      <% if (prefillSource) { %>
+        <% if (prefillSource.uploadCenterAssetId) { %>
+          <input type="hidden" name="uploadCenterAssetId" value="<%= prefillSource.uploadCenterAssetId %>" />
+        <% } %>
+        <% if (prefillSource.sourceJobId && prefillSource.sourcePath) { %>
+          <input type="hidden" name="sourceJobId" value="<%= prefillSource.sourceJobId %>" />
+          <input type="hidden" name="sourcePath" value="<%= prefillSource.sourcePath %>" />
+        <% } %>
+        <% if (prefillSource.sourceCanvasSessionId && prefillSource.sourceCanvasFile) { %>
+          <input type="hidden" name="sourceCanvasSessionId" value="<%= prefillSource.sourceCanvasSessionId %>" />
+          <input type="hidden" name="sourceCanvasFile" value="<%= prefillSource.sourceCanvasFile %>" />
+        <% } %>
+      <% } %>
+      <label>
+        <span>Source Image</span>
+        <input
+          id="expand-image-input"
+          class="visually-hidden-input"
+          type="file"
+          name="image"
+          accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+          <%= showLegacyUploader && !prefillSource ? "required" : "" %>
+        />
+        <% if (!showLegacyUploader && usesUploadCenterSource) { %>
+          <div class="prefill-source-card">
+            <div class="prefill-source-card-head">
+              <strong>Using File Center source</strong>
+              <span class="muted"><%= prefillSource.fileName %></span>
+            </div>
+            <img class="prefill-source-inline-image" src="<%= prefillSource.thumbUrl || prefillSource.previewUrl %>" alt="<%= prefillSource.fileName %>" />
+            <div class="tool-entry-actions">
+              <a class="button button-small button-secondary" href="<%= sitePath('/file-center') %>">Change in File Center</a>
+              <a class="button button-small button-secondary" href="<%= sitePath(`/expand?uploadCenterAssetId=${encodeURIComponent(prefillSource.uploadCenterAssetId)}&legacyUploader=1`) %>">Legacy uploader</a>
+            </div>
+          </div>
+        <% } else if (!showLegacyUploader && !prefillSource) { %>
+          <div class="tool-entry-callout">
+            <strong>Select the source image in File Center.</strong>
+            <div class="tool-entry-actions">
+              <a class="button button-small" href="<%= sitePath('/file-center') %>">Open File Center</a>
+              <a class="button button-small button-secondary" href="<%= sitePath('/expand?legacyUploader=1') %>">Legacy uploader</a>
+            </div>
+          </div>
+        <% } else { %>
+          <div
+            class="upload-dropzone"
+            id="expand-dropzone"
+            aria-label="Select a source image by click or drag and drop"
+          >
+            <strong><%= prefillSource ? "Using generated image as source" : "Drop image here" %></strong>
+            <span><%= prefillSource ? "Click to replace it with a local file" : "or click to open the file browser" %></span>
+            <small>PNG, JPG, JPEG, WEBP, BMP</small>
+            <small id="expand-file-name" class="muted"><%= prefillSource ? `Selected: ${prefillSource.fileName}` : "No file selected" %></small>
+          </div>
+        <% } %>
+        <input type="hidden" name="sourceWidth" id="expand-source-width" value="" />
+        <input type="hidden" name="sourceHeight" id="expand-source-height" value="" />
+      </label>
+
+      <% if (prefillSource) { %>
+        <section class="prefill-source-card">
+          <div class="prefill-source-card-head">
+            <strong>Prefilled Source</strong>
+            <span class="muted">Click the preview to inspect it in full size.</span>
+          </div>
+          <button
+            class="prefill-source-preview"
+            id="prefill-source-preview"
+            type="button"
+            data-preview-src="<%= prefillSource.previewUrl %>"
+            data-preview-caption="<%= prefillSource.fileName %>"
+            aria-label="Open source image preview"
+          >
+            <img src="<%= prefillSource.previewUrl %>" alt="Prefilled source image" />
+          </button>
+        </section>
+      <% } %>
+
+      <label>
+        <span>Prompt Source <span class="info-tip" data-tooltip="Use a manual prompt for a direct optimize run, or a prompt list for batch-style prompt execution.">?</span></span>
+        <select name="promptSource" id="i2i-prompt-source">
+          <option value="prompt-list" selected>Prompt List</option>
+          <option value="manual">Manual Prompt</option>
+        </select>
+      </label>
+
+      <div id="i2i-manual-fields" class="stack-form">
+        <label>
+          <span>Prompt <span class="info-tip" data-tooltip="Single optimize prompt. If you request more than one image, the same prompt will be repeated.">?</span></span>
+          <textarea
+            name="prompt"
+            id="i2i-manual-prompt"
+            rows="4"
+            placeholder="Describe the desired edit for this image"
+          ></textarea>
+        </label>
+        <div class="prompt-iterate-row" id="i2i-prompt-iterate-row">
+          <button class="button button-secondary" type="button" id="i2i-iterate-button">Iterate Prompt</button>
+          <small class="muted" id="i2i-iterate-status">Refine prompt with LLM before generation.</small>
+        </div>
+
+        <label>
+          <span>How many images? <span class="info-tip" data-tooltip="Repeat the same manual prompt this many times. This is ignored when a prompt list is selected.">?</span></span>
+          <input type="number" name="imageCount" id="i2i-image-count" min="1" step="1" value="1" />
+        </label>
+      </div>
+
+      <div id="i2i-prompt-list-fields" hidden>
+        <label>
+          <span>Prompt List <span class="info-tip" data-tooltip="Choose the reusable prompt list that will generate the variant set. Global lists are shared. Personal lists remain private.">?</span></span>
+          <select name="promptListId" id="i2i-prompt-list-select">
+            <% promptLists.forEach((list) => { %>
+              <option value="<%= list.id %>"><%= list.displayName || list.name %><%= list.isGlobal ? ' [global]' : '' %> (<%= list.prompts.length %> prompts)</option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Style Preset <span class="info-tip" data-tooltip="Optional style anchor inserted at the very beginning of the final prompt. Use this to push the job toward anime, photoreal, 3D render and other looks.">?</span></span>
+          <select name="stylePresetId">
+            <% (styleOptions || []).forEach((style) => { %>
+              <option value="<%= style.id %>"><%= style.label %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="stack-form">
+        <label>
+          <span>LoRAs <span class="info-tip" data-tooltip="Optional LoRA stack for this optimize job. Up to 5 LoRAs, each with its own trigger selection.">?</span></span>
+        </label>
+        <select id="i2i-lora-option-template" hidden>
+          <option value="">No LoRA</option>
+          <% (loras || []).forEach((lora) => { %>
+            <option value="<%= lora.id %>" data-triggers="<%= encodeURIComponent(JSON.stringify(lora.triggers || [])) %>"><%= lora.displayName || lora.name %><%= lora.isPublic ? ' [public]' : ' [private]' %></option>
+          <% }) %>
+        </select>
+        <div id="i2i-lora-rows" class="stack-form"></div>
+        <div class="tool-entry-actions">
+          <button class="button button-small button-secondary" type="button" id="i2i-add-lora-button">Add LoRA</button>
+          <small class="muted" id="i2i-lora-limit-hint">Maximum 5 LoRAs.</small>
+        </div>
+      </div>
+
+      <label>
+        <span>Custom Tag <span class="info-tip" data-tooltip="Optional steering prefix for prompt amplification. Qwen is naturally strong with human subjects, but weaker with niches like furry characters or robots. Use a custom tag to push the model more deliberately toward those domains.">?</span></span>
+        <input type="text" name="customTag" placeholder="Optional prefix before every prompt" />
+      </label>
+
+      <section class="option-group">
+        <div class="option-group-head">
+          <strong>Options</strong>
+          <span class="muted">Compact runtime controls for this job.</span>
+        </div>
+        <div class="option-grid">
+          <label class="option-card">
+            <input type="checkbox" name="expandOnly" value="1" />
+            <span class="option-copy">
+              <strong>Optimize Only</strong>
+              <small>Skip cleanup and use the source image directly.</small>
+            </span>
+          </label>
+
+          <label class="option-card">
+            <input type="checkbox" name="preserveSourceRatio" value="1" />
+            <span class="option-copy">
+              <strong>Preserve Source Ratio</strong>
+              <small>Keep the original aspect ratio inside cleanup and variant target boxes.</small>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="form-submit-row">
+        <% if (submitBlocked) { %>
+          <span title="<%= submitBlockTitle %>">
+            <button class="button button-large" type="submit" disabled>Start I2I Job</button>
+          </span>
+        <% } else { %>
+          <button class="button button-large" type="submit">Start I2I Job</button>
+        <% } %>
+      </div>
+    </form>
+  </section>
+</main>
+<div class="lightbox" id="expand-lightbox" hidden>
+  <button class="lightbox-close" type="button" aria-label="Close preview">Close</button>
+  <figure class="lightbox-content">
+    <img id="expand-lightbox-image" src="" alt="" />
+    <figcaption id="expand-lightbox-caption"></figcaption>
+  </figure>
+</div>
+<script>
+  (() => {
+    const reusePrefill = <%- JSON.stringify(reuseJobPrefill || null) %>;
+    const input = document.getElementById("expand-image-input");
+    const dropzone = document.getElementById("expand-dropzone");
+    const fileNameNode = document.getElementById("expand-file-name");
+    const widthInput = document.getElementById("expand-source-width");
+    const heightInput = document.getElementById("expand-source-height");
+    const promptSource = document.getElementById("i2i-prompt-source");
+    const manualFields = document.getElementById("i2i-manual-fields");
+    const promptListFields = document.getElementById("i2i-prompt-list-fields");
+    const manualPrompt = document.getElementById("i2i-manual-prompt");
+    const promptListSelect = document.getElementById("i2i-prompt-list-select");
+    const imageCount = document.getElementById("i2i-image-count");
+    const iterateRow = document.getElementById("i2i-prompt-iterate-row");
+    const iterateButton = document.getElementById("i2i-iterate-button");
+    const iterateStatus = document.getElementById("i2i-iterate-status");
+    const loraOptionTemplate = document.getElementById("i2i-lora-option-template");
+    const loraRows = document.getElementById("i2i-lora-rows");
+    const addLoraButton = document.getElementById("i2i-add-lora-button");
+    const MAX_LORAS = 5;
+    const prefillPreviewButton = document.getElementById("prefill-source-preview");
+    const lightbox = document.getElementById("expand-lightbox");
+    const lightboxImage = document.getElementById("expand-lightbox-image");
+    const lightboxCaption = document.getElementById("expand-lightbox-caption");
+    const hasPrefillSource = <%= prefillSource ? "true" : "false" %>;
+
+    if (!input || !widthInput || !heightInput || !promptSource) {
+      return;
+    }
+
+    const iterateController =
+      typeof window.mdsoAttachPromptIteration === "function"
+        ? window.mdsoAttachPromptIteration({
+            promptField: manualPrompt,
+            button: iterateButton,
+            statusNode: iterateStatus,
+            isEnabled: () => String(promptSource?.value || "manual") === "manual",
+          })
+        : null;
+
+    const closeLightbox = () => {
+      if (!lightbox || !lightboxImage || !lightboxCaption) {
+        return;
+      }
+      lightbox.hidden = true;
+      lightboxImage.src = "";
+      lightboxImage.alt = "";
+      lightboxCaption.textContent = "";
+    };
+
+    const openLightbox = (src, caption) => {
+      if (!lightbox || !lightboxImage || !lightboxCaption || !src) {
+        return;
+      }
+      lightboxImage.src = src;
+      lightboxImage.alt = caption || "Source image preview";
+      lightboxCaption.textContent = caption || "";
+      lightbox.hidden = false;
+    };
+
+    const syncPromptSource = () => {
+      const mode = promptSource.value === "prompt-list" ? "prompt-list" : "manual";
+      manualFields.hidden = mode !== "manual";
+      promptListFields.hidden = mode !== "prompt-list";
+      if (iterateRow) {
+        iterateRow.hidden = mode !== "manual";
+      }
+      if (manualPrompt) {
+        manualPrompt.required = mode === "manual";
+      }
+      if (promptListSelect) {
+        promptListSelect.required = mode === "prompt-list";
+      }
+      if (imageCount) {
+        imageCount.disabled = mode !== "manual";
+      }
+      iterateController?.sync?.();
+    };
+
+    const parseTriggers = (value) => {
+      if (!value) return [];
+      try {
+        const parsed = JSON.parse(decodeURIComponent(value));
+        return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const normalizeSelectedTriggers = (value) => {
+      if (Array.isArray(value)) {
+        return value.map((item) => String(item || "").trim()).filter(Boolean);
+      }
+      return String(value || "")
+        .split(",")
+        .map((item) => String(item || "").trim())
+        .filter(Boolean);
+    };
+
+    const syncRowWeightInputs = (row, nextValue) => {
+      const slider = row.querySelector("input[data-role='lora-weight-slider']");
+      const numberInput = row.querySelector("input[name='loraWeights']");
+      const numericValue = Number(nextValue);
+      const safeValue = Number.isFinite(numericValue)
+        ? Math.max(0, Math.min(2, Math.round(numericValue * 100) / 100))
+        : 1;
+      if (slider) {
+        slider.value = String(safeValue);
+      }
+      if (numberInput) {
+        numberInput.value = String(safeValue);
+      }
+    };
+
+    const createLoraRow = ({ selectedId = "", weight = 1, selectedTriggers = [] } = {}) => {
+      if (!loraRows || !loraOptionTemplate) {
+        return null;
+      }
+      const row = document.createElement("div");
+      row.className = "stack-form";
+      row.dataset.loraRow = "1";
+
+      const rowTop = document.createElement("div");
+      rowTop.className = "tool-entry-actions";
+
+      const select = document.createElement("select");
+      select.name = "loraIds";
+      Array.from(loraOptionTemplate.options).forEach((option) => {
+        select.appendChild(option.cloneNode(true));
+      });
+      if (selectedId && Array.from(select.options).some((option) => option.value === selectedId)) {
+        select.value = selectedId;
+      }
+
+      const weightWrap = document.createElement("div");
+      weightWrap.className = "tool-entry-actions";
+      const weightSlider = document.createElement("input");
+      weightSlider.type = "range";
+      weightSlider.min = "0";
+      weightSlider.max = "2";
+      weightSlider.step = "0.05";
+      weightSlider.dataset.role = "lora-weight-slider";
+      weightSlider.value = String(weight);
+      const weightNumber = document.createElement("input");
+      weightNumber.type = "number";
+      weightNumber.min = "0";
+      weightNumber.max = "2";
+      weightNumber.step = "0.05";
+      weightNumber.name = "loraWeights";
+      weightNumber.value = String(weight);
+      weightWrap.appendChild(weightSlider);
+      weightWrap.appendChild(weightNumber);
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "button button-small button-secondary";
+      removeButton.textContent = "Remove";
+      removeButton.addEventListener("click", () => {
+        row.remove();
+        syncLoraControls();
+      });
+
+      rowTop.appendChild(select);
+      rowTop.appendChild(removeButton);
+
+      const triggerWrap = document.createElement("div");
+      triggerWrap.className = "trigger-checklist";
+      triggerWrap.hidden = true;
+
+      const triggerValue = document.createElement("input");
+      triggerValue.type = "hidden";
+      triggerValue.name = "loraTriggerSelections";
+      triggerValue.value = "";
+
+      const syncRowTriggers = () => {
+        triggerWrap.innerHTML = "";
+        triggerValue.value = "";
+        const triggers = parseTriggers(select.options[select.selectedIndex]?.dataset?.triggers || "");
+        if (!triggers.length || !select.value) {
+          triggerWrap.hidden = true;
+          return;
+        }
+        const selected = [];
+        triggers.forEach((trigger) => {
+          const label = document.createElement("label");
+          label.className = "trigger-check";
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.value = trigger;
+          input.addEventListener("change", () => {
+            const values = Array.from(triggerWrap.querySelectorAll("input[type='checkbox']:checked"))
+              .map((node) => String(node.value || "").trim())
+              .filter(Boolean);
+            triggerValue.value = values.join(", ");
+          });
+          const text = document.createElement("span");
+          text.textContent = trigger;
+          label.appendChild(input);
+          label.appendChild(text);
+          triggerWrap.appendChild(label);
+          if (triggers.length === 1) {
+            input.checked = true;
+            selected.push(trigger);
+          } else if (selectedTriggers.includes(trigger)) {
+            input.checked = true;
+            selected.push(trigger);
+          }
+        });
+        triggerValue.value = selected.join(", ");
+        triggerWrap.hidden = false;
+      };
+
+      select.addEventListener("change", () => {
+        syncRowTriggers();
+        syncLoraControls();
+      });
+      weightSlider.addEventListener("input", () => syncRowWeightInputs(row, weightSlider.value));
+      weightNumber.addEventListener("input", () => syncRowWeightInputs(row, weightNumber.value));
+
+      row.appendChild(rowTop);
+      row.appendChild(weightWrap);
+      row.appendChild(triggerWrap);
+      row.appendChild(triggerValue);
+      syncRowWeightInputs(row, weight);
+      syncRowTriggers();
+      return row;
+    };
+
+    const syncLoraControls = () => {
+      if (!loraRows || !addLoraButton) {
+        return;
+      }
+      const rows = Array.from(loraRows.querySelectorAll("[data-lora-row='1']"));
+      addLoraButton.disabled = rows.length >= MAX_LORAS;
+    };
+
+    const ensureLoraRow = () => {
+      if (!loraRows) {
+        return;
+      }
+      if (!loraRows.querySelector("[data-lora-row='1']")) {
+        const row = createLoraRow();
+        if (row) {
+          loraRows.appendChild(row);
+        }
+      }
+      syncLoraControls();
+    };
+
+    const applyReusePrefill = () => {
+      if (!reusePrefill) {
+        return;
+      }
+      const sourceMode =
+        String(reusePrefill.promptSource || "").trim() === "manual" ? "manual" : "prompt-list";
+      promptSource.value = sourceMode;
+      if (promptListSelect && String(reusePrefill.promptListId || "").trim()) {
+        const requestedListId = String(reusePrefill.promptListId || "").trim();
+        if (Array.from(promptListSelect.options).some((option) => option.value === requestedListId)) {
+          promptListSelect.value = requestedListId;
+        }
+      }
+      if (manualPrompt && typeof reusePrefill.prompt === "string") {
+        manualPrompt.value = reusePrefill.prompt;
+      }
+      if (imageCount && Number.isFinite(Number(reusePrefill.imageCount))) {
+        imageCount.value = String(Math.max(1, Math.floor(Number(reusePrefill.imageCount))));
+      }
+      const stylePresetSelect = document.querySelector('select[name="stylePresetId"]');
+      const customTagInput = document.querySelector('input[name="customTag"]');
+      const expandOnlyCheckbox = document.querySelector('input[name="expandOnly"]');
+      const preserveRatioCheckbox = document.querySelector('input[name="preserveSourceRatio"]');
+      if (stylePresetSelect && String(reusePrefill.stylePresetId || "").trim()) {
+        const requestedStyle = String(reusePrefill.stylePresetId || "").trim();
+        if (Array.from(stylePresetSelect.options).some((option) => option.value === requestedStyle)) {
+          stylePresetSelect.value = requestedStyle;
+        }
+      }
+      if (customTagInput && typeof reusePrefill.customTag === "string") {
+        customTagInput.value = reusePrefill.customTag;
+      }
+      if (expandOnlyCheckbox) {
+        expandOnlyCheckbox.checked = reusePrefill.expandOnly === true;
+      }
+      if (preserveRatioCheckbox) {
+        preserveRatioCheckbox.checked = reusePrefill.preserveSourceRatio === true;
+      }
+      if (widthInput && Number.isFinite(Number(reusePrefill.sourceWidth))) {
+        widthInput.value = String(Math.max(1, Math.floor(Number(reusePrefill.sourceWidth))));
+      }
+      if (heightInput && Number.isFinite(Number(reusePrefill.sourceHeight))) {
+        heightInput.value = String(Math.max(1, Math.floor(Number(reusePrefill.sourceHeight))));
+      }
+      if (loraRows) {
+        loraRows.innerHTML = "";
+        const reusableLoras = Array.isArray(reusePrefill.loras) ? reusePrefill.loras.slice(0, MAX_LORAS) : [];
+        reusableLoras.forEach((item) => {
+          const row = createLoraRow({
+            selectedId: String(item?.id || "").trim(),
+            weight: Number.isFinite(Number(item?.weight)) ? Number(item.weight) : 1,
+            selectedTriggers: normalizeSelectedTriggers(item?.trigger),
+          });
+          if (row) {
+            loraRows.appendChild(row);
+          }
+        });
+      }
+    };
+
+    const resetImageSize = () => {
+      widthInput.value = "";
+      heightInput.value = "";
+    };
+
+    const updateImageSize = (file) => {
+      resetImageSize();
+      if (!file) {
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        widthInput.value = String(image.naturalWidth || "");
+        heightInput.value = String(image.naturalHeight || "");
+        URL.revokeObjectURL(objectUrl);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+      };
+      image.src = objectUrl;
+    };
+
+    const updateFileName = () => {
+      const file = input.files && input.files[0];
+      if (fileNameNode) {
+        fileNameNode.textContent = file
+          ? `Selected: ${file.name}`
+          : hasPrefillSource
+            ? `Selected: <%= prefillSource ? prefillSource.fileName : "" %>`
+            : "No file selected";
+      }
+      dropzone?.classList.toggle("has-file", Boolean(file) || hasPrefillSource);
+      if (file) {
+        updateImageSize(file);
+      }
+    };
+
+    const setSingleFile = (file) => {
+      if (!file) {
+        return;
+      }
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        updateFileName();
+      } catch {
+      }
+    };
+
+    if (dropzone) {
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "dragend", "drop"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (event) => {
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || files.length === 0) {
+          return;
+        }
+        setSingleFile(files[0]);
+      });
+    }
+
+    input.addEventListener("change", updateFileName);
+    promptSource.addEventListener("change", syncPromptSource);
+    addLoraButton?.addEventListener("click", () => {
+      if (!loraRows) {
+        return;
+      }
+      const rows = Array.from(loraRows.querySelectorAll("[data-lora-row='1']"));
+      if (rows.length >= MAX_LORAS) {
+        syncLoraControls();
+        return;
+      }
+      const row = createLoraRow();
+      if (row) {
+        loraRows.appendChild(row);
+      }
+      syncLoraControls();
+    });
+
+    if (prefillPreviewButton) {
+      prefillPreviewButton.addEventListener("click", () => {
+        openLightbox(
+          prefillPreviewButton.dataset.previewSrc || "",
+          prefillPreviewButton.dataset.previewCaption || "Source image"
+        );
+      });
+    }
+
+    if (lightbox) {
+      lightbox.addEventListener("click", (event) => {
+        if (event.target === lightbox || event.target.classList.contains("lightbox-close")) {
+          closeLightbox();
+        }
+      });
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && lightbox && !lightbox.hidden) {
+        closeLightbox();
+      }
+    });
+
+    applyReusePrefill();
+    updateFileName();
+    syncPromptSource();
+    ensureLoraRow();
+  })();
+</script>
+<%- include("../partials/foot") %>

@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: character-studio
+  namespace: character-studio
+  annotations:
+    cert-manager.io/cluster-issuer: netauthority-acme
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - character-studio.example.local
+      secretName: character-studio-tls
+  rules:
+    - host: character-studio.example.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: character-studio
+                port:
+                  number: 80

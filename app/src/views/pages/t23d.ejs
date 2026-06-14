@@ -1,0 +1,158 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="fusion-layout">
+    <article class="form-panel compact-form-panel fusion-form-panel">
+      <form class="stack-form modern-form" id="t23d-form" method="post" action="<%= sitePath('/t23d') %>">
+        <label>
+          <span>Prompt</span>
+          <textarea
+            name="prompt"
+            id="t23d-prompt"
+            rows="6"
+            maxlength="4000"
+            placeholder="Describe the 3D object or character you want to generate..."
+            required
+          ><%= reusePrompt || "" %></textarea>
+          <small class="muted">T23D runs direct text-to-3D generation with Hunyuan3D and returns a GLB mesh.</small>
+        </label>
+        <div class="prompt-iterate-row">
+          <button class="button button-secondary" type="button" id="t23d-iterate-button">Iterate Prompt</button>
+          <small class="muted" id="t23d-iterate-status">Refine prompt with LLM before generation.</small>
+        </div>
+
+        <label>
+          <span>Model</span>
+          <select id="t23d-model-profile" name="modelProfileId">
+            <% (i23dModelProfiles || []).forEach((profile) => { %>
+              <option value="<%= profile.id %>" <%= profile.id === (defaultI23DModelProfileId || "") ? "selected" : "" %>><%= profile.label %></option>
+            <% }) %>
+          </select>
+          <small class="muted">Only installed local Hunyuan3D profiles are shown here.</small>
+        </label>
+
+        <label>
+          <span>Shape Resolution</span>
+          <input
+            id="t23d-shape-resolution-step"
+            type="range"
+            min="0"
+            max="<%= Math.max(0, (i23dShapeResolutionOptions || []).length - 1) %>"
+            step="1"
+            value="<%= Math.max(0, (i23dShapeResolutionOptions || []).indexOf(defaultI23DShapeResolution || 3072)) %>"
+          />
+          <input type="hidden" name="shapeResolution" id="t23d-shape-resolution" value="<%= defaultI23DShapeResolution || 3072 %>" />
+          <small class="muted">Current: <strong id="t23d-shape-resolution-label"><%= defaultI23DShapeResolution || 3072 %></strong></small>
+        </label>
+
+        <label>
+          <span>Mesh Detail</span>
+          <input
+            id="t23d-mesh-detail-step"
+            type="range"
+            min="0"
+            max="<%= Math.max(0, (i23dMeshDetailOptions || []).length - 1) %>"
+            step="1"
+            value="<%= Math.max(0, (i23dMeshDetailOptions || []).indexOf(defaultI23DMeshDetail || 256)) %>"
+          />
+          <input type="hidden" name="meshDetail" id="t23d-mesh-detail" value="<%= defaultI23DMeshDetail || 256 %>" />
+          <small class="muted">Current: <strong id="t23d-mesh-detail-label"><%= defaultI23DMeshDetail || 256 %></strong></small>
+        </label>
+
+        <label>
+          <span>Surface Threshold</span>
+          <input
+            id="t23d-surface-threshold"
+            name="surfaceThreshold"
+            type="range"
+            min="-1"
+            max="1"
+            step="0.01"
+            value="<%= defaultI23DSurfaceThreshold ?? 0.6 %>"
+          />
+          <small class="muted">Current: <strong id="t23d-surface-threshold-label"><%= defaultI23DSurfaceThreshold ?? 0.6 %></strong></small>
+        </label>
+
+        <div class="form-submit-row">
+          <button class="button button-large" type="submit" id="t23d-submit-button" disabled>Start T23D</button>
+        </div>
+        <p class="notice" id="t23d-status">
+          T23D is queue-based. Submitting creates a job and returns you to the job detail page.
+        </p>
+      </form>
+    </article>
+
+    <article class="panel-card fusion-output-panel">
+      <div class="section-head">
+        <div>
+          <h2>Output</h2>
+          <p class="muted">The generated GLB asset will be attached to the job after completion.</p>
+        </div>
+      </div>
+
+      <div class="fusion-result-shell">
+        <div class="fusion-empty-state">Submit the form to create a T23D job. The finished GLB will appear on the job page.</div>
+      </div>
+    </article>
+  </section>
+</main>
+<script>
+  (() => {
+    const promptField = document.getElementById("t23d-prompt");
+    const iterateButton = document.getElementById("t23d-iterate-button");
+    const iterateStatus = document.getElementById("t23d-iterate-status");
+    const submitButton = document.getElementById("t23d-submit-button");
+    const shapeResolutionStep = document.getElementById("t23d-shape-resolution-step");
+    const shapeResolutionField = document.getElementById("t23d-shape-resolution");
+    const shapeResolutionLabel = document.getElementById("t23d-shape-resolution-label");
+    const meshDetailStep = document.getElementById("t23d-mesh-detail-step");
+    const meshDetailField = document.getElementById("t23d-mesh-detail");
+    const meshDetailLabel = document.getElementById("t23d-mesh-detail-label");
+    const surfaceThresholdField = document.getElementById("t23d-surface-threshold");
+    const surfaceThresholdLabel = document.getElementById("t23d-surface-threshold-label");
+    const shapeResolutionOptions = <%- JSON.stringify(i23dShapeResolutionOptions || []) %>;
+    const meshDetailOptions = <%- JSON.stringify(i23dMeshDetailOptions || []) %>;
+
+    if (typeof window.mdsoAttachPromptIteration === "function") {
+      window.mdsoAttachPromptIteration({
+        promptField,
+        button: iterateButton,
+        statusNode: iterateStatus,
+      });
+    }
+
+    const syncState = () => {
+      const hasPrompt = String(promptField?.value || "").trim().length > 0;
+      submitButton.disabled = !hasPrompt;
+    };
+
+    const syncShapeResolution = () => {
+      const index = Math.max(0, Math.min(shapeResolutionOptions.length - 1, Number(shapeResolutionStep?.value) || 0));
+      const value = shapeResolutionOptions[index] || 3072;
+      shapeResolutionField.value = value;
+      shapeResolutionLabel.textContent = String(value);
+    };
+
+    const syncMeshDetail = () => {
+      const index = Math.max(0, Math.min(meshDetailOptions.length - 1, Number(meshDetailStep?.value) || 0));
+      const value = meshDetailOptions[index] || 256;
+      meshDetailField.value = value;
+      meshDetailLabel.textContent = String(value);
+    };
+
+    const syncSurfaceThreshold = () => {
+      surfaceThresholdLabel.textContent = Number(surfaceThresholdField?.value || 0.6).toFixed(2);
+    };
+
+    promptField?.addEventListener("input", syncState);
+    shapeResolutionStep?.addEventListener("input", syncShapeResolution);
+    meshDetailStep?.addEventListener("input", syncMeshDetail);
+    surfaceThresholdField?.addEventListener("input", syncSurfaceThreshold);
+
+    syncShapeResolution();
+    syncMeshDetail();
+    syncSurfaceThreshold();
+    syncState();
+  })();
+</script>
+<%- include("../partials/foot") %>

@@ -1,0 +1,383 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell scenary-shell scenary-editor-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Motion</p>
+    <h1>I2V Scenary Editor</h1>
+    <p class="lede">Tune each transition, then submit the whole sequence as one reserved queue job.</p>
+  </section>
+
+  <form class="scenary-editor-form" method="post" action="<%= sitePath(`/i2v-scenary/drafts/${draft.id}`) %>">
+    <section class="panel-card scenary-editor-hero">
+      <div class="section-head">
+        <div>
+          <h2>Frames</h2>
+          <p class="muted">These <%= draft.frames.length %> images define the scenary. The final job page will show segment clips and the final concat.</p>
+        </div>
+        <a class="button button-secondary" href="<%= sitePath('/i2v-scenary') %>">Start New Upload</a>
+      </div>
+
+      <div class="scenary-editor-frames">
+        <% draft.frames.forEach((frame) => { %>
+          <figure class="scenary-editor-frame-card">
+            <div class="scenary-editor-frame-preview">
+              <img src="<%= sitePath(`/i2v-scenary/drafts/${draft.id}/frames/${frame.index}`) %>" alt="Frame <%= frame.index %>" />
+            </div>
+            <figcaption>
+              <strong>Frame <%= frame.index %></strong>
+              <small><%= frame.originalName %></small>
+            </figcaption>
+          </figure>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="panel-card scenary-editor-settings">
+      <div class="section-head">
+        <div>
+          <h2>Run Settings</h2>
+          <p class="muted">This run reserves the queue until all <%= draft.transitions.length %> transitions and the final concat are finished.</p>
+        </div>
+      </div>
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Model</span>
+          <select name="modelProfileId">
+            <% (i2vModelProfiles || []).forEach((profile) => { %>
+              <option value="<%= profile.id %>" <%= profile.id === (defaultI2VModelProfileId || "") ? "selected" : "" %>><%= profile.label %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>
+          <span>Target Aspect Ratio</span>
+          <select name="targetAspectRatio">
+            <% (aspectRatioChoices || []).forEach((item) => { %>
+              <option value="<%= item %>" <%= item === (defaultAspectRatio || "auto") ? "selected" : "" %>><%= item === "auto" ? "Auto" : item %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>
+          <span>Generation FPS (native)</span>
+          <select name="fps">
+            <option value="8" <%= Number(defaultFps) === 8 ? "selected" : "" %>>8 FPS</option>
+            <option value="16" <%= Number(defaultFps) === 16 ? "selected" : "" %>>16 FPS</option>
+          </select>
+        </label>
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            name="audioModeNative"
+            value="1"
+            <%= defaultAudioMode === "native_audio" ? "checked" : "" %>
+          />
+          <span>Native audio</span>
+        </label>
+        <label>
+          <span>Output FPS (interpolated)</span>
+          <select name="interpolationTargetFps">
+            <option value="0" <%= Number(defaultInterpolationTargetFps) === 0 ? "selected" : "" %>>Off</option>
+            <option value="24" <%= Number(defaultInterpolationTargetFps) === 24 ? "selected" : "" %>>24 FPS</option>
+            <option value="30" <%= Number(defaultInterpolationTargetFps) === 30 ? "selected" : "" %>>30 FPS</option>
+          </select>
+        </label>
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            name="keepInputResolution"
+            value="1"
+            <%= defaultKeepInputResolution ? "checked" : "" %>
+          />
+          <span>Keep input Resolution</span>
+        </label>
+      </div>
+      <p class="muted">Only `ltx` LoRAs are available here. LoRAs are chosen per clip below, not globally for the full run.</p>
+      <p class="muted">Detected working size from upload: <%= draft.targetWidth %> × <%= draft.targetHeight %></p>
+      <p class="muted">`Keep input Resolution` bypasses the preset render raster and uses the uploaded frame size snapped to model-safe alignment.</p>
+      <p class="muted">Assembly uses smooth crossfades between neighboring clips by default for cleaner joins and better temporal continuity.</p>
+      <p class="muted">Each segment is now normalized to the selected seconds value before final assembly, so `15s` stays `15s` per segment.</p>
+    </section>
+
+    <section class="scenary-transition-grid">
+      <% draft.transitions.forEach((transition) => { %>
+        <% const transitionFieldIndex = Number(transition.fromFrame) || (Number(transition.index) + 1); %>
+        <article class="panel-card scenary-transition-card">
+          <div class="section-head">
+            <div>
+              <h2><%= transition.fromFrame %> → <%= transition.toFrame %></h2>
+              <p class="muted">Control the timing and intent of this segment.</p>
+            </div>
+          </div>
+          <div class="scenary-transition-preview-row">
+            <div class="scenary-transition-frame">
+              <img src="<%= sitePath(`/i2v-scenary/drafts/${draft.id}/frames/${transition.fromFrame}`) %>" alt="Frame <%= transition.fromFrame %>" />
+              <span>Frame <%= transition.fromFrame %></span>
+            </div>
+            <div class="scenary-transition-arrow">→</div>
+            <div class="scenary-transition-frame">
+              <img src="<%= sitePath(`/i2v-scenary/drafts/${draft.id}/frames/${transition.toFrame}`) %>" alt="Frame <%= transition.toFrame %>" />
+              <span>Frame <%= transition.toFrame %></span>
+            </div>
+          </div>
+          <label>
+            <span>Seconds</span>
+            <select name="duration_<%= transitionFieldIndex %>">
+              <option value="6" <%= Number(transition.durationSeconds) === 6 ? "selected" : "" %>>6 seconds</option>
+              <option value="12" <%= Number(transition.durationSeconds) === 12 ? "selected" : "" %>>12 seconds</option>
+              <option value="15" <%= Number(transition.durationSeconds) === 15 ? "selected" : "" %>>15 seconds</option>
+            </select>
+          </label>
+          <label>
+            <span>Transition Prompt</span>
+            <textarea name="prompt_<%= transitionFieldIndex %>" rows="6" placeholder="Describe what should happen between these frames."><%= transition.prompt %></textarea>
+          </label>
+          <div class="scenary-transition-lora-block">
+            <div class="section-head compact-head">
+              <div>
+                <h3>Clip LoRAs</h3>
+                <p class="muted">These LoRAs apply only to this generated clip.</p>
+              </div>
+            </div>
+            <div
+              class="scenary-transition-lora-rows"
+              data-role="scenary-lora-rows"
+              data-transition-index="<%= transitionFieldIndex %>"
+              data-initial-loras="<%= encodeURIComponent(JSON.stringify(Array.isArray(transition.loras) ? transition.loras : [])) %>"
+            ></div>
+            <button
+              class="button button-secondary"
+              type="button"
+              data-role="scenary-add-lora"
+              data-transition-index="<%= transitionFieldIndex %>"
+            >
+              Add LoRA
+            </button>
+          </div>
+        </article>
+      <% }) %>
+    </section>
+
+    <section class="panel-card scenary-submit-bar">
+      <div>
+        <strong>Queue behavior</strong>
+        <p class="muted">Submitting creates one `mdso` job. The worker processes all segments strictly in order and keeps the queue slot reserved until the final video is assembled.</p>
+      </div>
+      <button class="button button-large" type="submit">Start I2V Scenary Run</button>
+    </section>
+  </form>
+</main>
+<script>
+  (() => {
+    const availableLoras = <%- JSON.stringify((loras || []).map((lora) => ({
+      id: lora.id,
+      name: lora.name,
+      displayName: lora.displayName || lora.name,
+      isPublic: lora.isPublic === true,
+      triggers: Array.isArray(lora.triggers) ? lora.triggers : [],
+    }))) %>;
+
+    const escapeHtml = (value) =>
+      String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;");
+
+    const buildLoraOptionsMarkup = (selectedId = "") => {
+      const items = ['<option value="">No LoRA</option>'];
+      for (const lora of availableLoras) {
+        const selected = String(lora.id || "") === String(selectedId || "") ? " selected" : "";
+        const label = `${lora.displayName || lora.name}${lora.isPublic ? " [public]" : " [private]"}`;
+        items.push(`<option value="${escapeHtml(lora.id)}"${selected}>${escapeHtml(label)}</option>`);
+      }
+      return items.join("");
+    };
+
+    const syncLoraTriggerValue = (row) => {
+      const hiddenInput = row.querySelector('input[data-role="lora-trigger-hidden"]');
+      const checked = Array.from(
+        row.querySelectorAll('input[data-role="lora-trigger-checkbox"]:checked')
+      ).map((input) => String(input.value || "").trim());
+      if (hiddenInput) {
+        hiddenInput.value = checked.join(", ");
+      }
+    };
+
+    const syncLoraWeightInputs = (row, nextValue) => {
+      const slider = row.querySelector('input[data-role="lora-weight-slider"]');
+      const numberInput = row.querySelector('input[data-role="lora-weight-number"]');
+      const numericValue = Number(nextValue);
+      const safeValue = Number.isFinite(numericValue)
+        ? Math.max(0, Math.min(2, Math.round(numericValue * 100) / 100))
+        : 1;
+      if (slider) {
+        slider.value = String(safeValue);
+      }
+      if (numberInput) {
+        numberInput.value = String(safeValue);
+      }
+    };
+
+    const renderLoraTriggers = (row, selectedTriggers = []) => {
+      const select = row.querySelector('select[data-role="lora-select"]');
+      const triggerWrapper = row.querySelector('[data-role="lora-trigger-wrapper"]');
+      const triggerList = row.querySelector('[data-role="lora-trigger-list"]');
+      const hiddenInput = row.querySelector('input[data-role="lora-trigger-hidden"]');
+      if (!select || !triggerWrapper || !triggerList || !hiddenInput) {
+        return;
+      }
+
+      const selectedLora = availableLoras.find((item) => String(item.id) === String(select.value || ""));
+      const triggers = Array.isArray(selectedLora?.triggers)
+        ? selectedLora.triggers.map((item) => String(item || "").trim()).filter(Boolean)
+        : [];
+
+      triggerList.innerHTML = "";
+      if (triggers.length === 0) {
+        hiddenInput.value = "";
+        triggerWrapper.hidden = true;
+        return;
+      }
+
+      if (triggers.length === 1) {
+        hiddenInput.value = triggers[0];
+        triggerWrapper.hidden = false;
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = `Auto trigger: ${triggers[0]}`;
+        triggerList.appendChild(note);
+        return;
+      }
+
+      for (const trigger of triggers) {
+        const label = document.createElement("label");
+        label.className = "trigger-check";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.role = "lora-trigger-checkbox";
+        input.value = trigger;
+        input.checked = selectedTriggers.includes(trigger);
+        input.addEventListener("change", () => syncLoraTriggerValue(row));
+        const text = document.createElement("span");
+        text.textContent = trigger;
+        label.appendChild(input);
+        label.appendChild(text);
+        triggerList.appendChild(label);
+      }
+      triggerWrapper.hidden = false;
+      syncLoraTriggerValue(row);
+    };
+
+    const addLoraRow = (host, transitionIndex, { id = "", weight = 1, selectedTriggers = [] } = {}) => {
+      if (!host || !transitionIndex) {
+        return;
+      }
+      const row = document.createElement("div");
+      row.className = "stack-form";
+      row.innerHTML = `
+        <div class="form-grid form-grid-two">
+          <label>
+            <span>LoRA</span>
+            <select name="loraIds_${transitionIndex}" data-role="lora-select">${buildLoraOptionsMarkup(id)}</select>
+          </label>
+          <label>
+            <span>Weight</span>
+            <input data-role="lora-weight-slider" type="range" min="0" max="2" step="0.05" value="${escapeHtml(weight)}" />
+            <input data-role="lora-weight-number" name="loraWeights_${transitionIndex}" type="number" min="0" max="2" step="0.05" value="${escapeHtml(weight)}" />
+          </label>
+        </div>
+        <div data-role="lora-trigger-wrapper" hidden>
+          <span>LoRA Triggers</span>
+          <input data-role="lora-trigger-hidden" name="loraTriggerSelections_${transitionIndex}" type="hidden" value="" />
+          <div class="trigger-checklist" data-role="lora-trigger-list"></div>
+        </div>
+        <div class="form-submit-row">
+          <button class="button button-secondary" type="button" data-role="remove-lora">Remove LoRA</button>
+        </div>
+      `;
+
+      const select = row.querySelector('select[data-role="lora-select"]');
+      const slider = row.querySelector('input[data-role="lora-weight-slider"]');
+      const numberInput = row.querySelector('input[data-role="lora-weight-number"]');
+      const removeButton = row.querySelector('button[data-role="remove-lora"]');
+
+      select?.addEventListener("change", () => renderLoraTriggers(row));
+      slider?.addEventListener("input", () => syncLoraWeightInputs(row, slider.value));
+      numberInput?.addEventListener("input", () => syncLoraWeightInputs(row, numberInput.value));
+      removeButton?.addEventListener("click", () => {
+        row.remove();
+      });
+
+      host.appendChild(row);
+      syncLoraWeightInputs(row, weight);
+      renderLoraTriggers(row, Array.isArray(selectedTriggers) ? selectedTriggers : []);
+    };
+
+    document.querySelectorAll('[data-role="scenary-lora-rows"]').forEach((host) => {
+      const transitionIndex = String(host.dataset.transitionIndex || "").trim();
+      let initialLoras = [];
+      try {
+        initialLoras = JSON.parse(decodeURIComponent(host.dataset.initialLoras || "%5B%5D"));
+      } catch {
+        initialLoras = [];
+      }
+
+      if (Array.isArray(initialLoras) && initialLoras.length > 0) {
+        initialLoras.forEach((item) =>
+          addLoraRow(host, transitionIndex, {
+            id: item?.id || "",
+            weight: item?.weight ?? 1,
+            selectedTriggers: String(item?.trigger || "")
+              .split(",")
+              .map((value) => String(value || "").trim())
+              .filter(Boolean),
+          })
+        );
+      }
+
+      document
+        .querySelector(`[data-role="scenary-add-lora"][data-transition-index="${transitionIndex}"]`)
+        ?.addEventListener("click", () => addLoraRow(host, transitionIndex));
+    });
+
+    if (typeof window.mdsoAttachPromptIteration === "function") {
+      document.querySelectorAll('textarea[name^="prompt_"]').forEach((promptField, index) => {
+        if (!(promptField instanceof HTMLTextAreaElement)) {
+          return;
+        }
+        const promptId = promptField.id || `i2v-scenary-prompt-${index + 1}`;
+        promptField.id = promptId;
+        const hostLabel = promptField.closest("label");
+        if (!hostLabel || hostLabel.querySelector('[data-role="scenary-prompt-iterate-row"]')) {
+          return;
+        }
+
+        const row = document.createElement("div");
+        row.className = "prompt-iterate-row";
+        row.dataset.role = "scenary-prompt-iterate-row";
+
+        const button = document.createElement("button");
+        button.className = "button button-secondary";
+        button.type = "button";
+        button.id = `${promptId}-iterate-button`;
+        button.textContent = "Iterate Prompt";
+
+        const status = document.createElement("small");
+        status.className = "muted";
+        status.id = `${promptId}-iterate-status`;
+        status.textContent = "Refine this transition prompt with LLM.";
+
+        row.append(button, status);
+        hostLabel.appendChild(row);
+
+        window.mdsoAttachPromptIteration({
+          promptField,
+          button,
+          statusNode: status,
+          idleMessage: "Refine this transition prompt with LLM.",
+          iterationProfile: "i2v_transition",
+        });
+      });
+    }
+  })();
+</script>
+<%- include("../partials/foot") %>

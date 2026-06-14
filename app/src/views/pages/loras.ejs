@@ -1,0 +1,260 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Assets</p>
+    <h1>LoRA Manager</h1>
+    <p class="lede">Upload shared or private LoRAs for job-time selection.</p>
+  </section>
+
+  <section class="two-column align-start">
+    <article class="form-panel">
+      <h2><%= editItem ? "Edit LoRA" : "Upload LoRA" %></h2>
+      <form
+        action="<%= editItem ? `/loras/${editItem.id}` : '/loras' %>"
+        method="post"
+        enctype="<%= editItem ? undefined : 'multipart/form-data' %>"
+        class="stack-form modern-form"
+        id="<%= editItem ? 'lora-edit-form' : 'lora-upload-form' %>"
+      >
+        <div class="form-grid form-grid-two">
+          <label>
+            <span>Name</span>
+            <input type="text" name="name" value="<%= editItem?.name || '' %>" required />
+          </label>
+
+          <label>
+            <span>Visibility</span>
+            <select name="isPublic">
+              <option value="0" <%= editItem?.isPublic ? '' : 'selected' %>>Private</option>
+              <option value="1" <%= editItem?.isPublic ? 'selected' : '' %>>Public</option>
+            </select>
+          </label>
+        </div>
+
+        <label>
+          <span>Category</span>
+          <select name="category">
+            <option value="" <%= !editItem?.category ? "selected" : "" %>>No Category</option>
+            <option value="qwen" <%= editItem?.category === "qwen" ? "selected" : "" %>>Qwen</option>
+            <option value="ponyxl" <%= editItem?.category === "ponyxl" ? "selected" : "" %>>PonyXL</option>
+            <option value="ltx" <%= editItem?.category === "ltx" ? "selected" : "" %>>LTX</option>
+          </select>
+          <small class="muted">Only models with the same category will show this LoRA in their selector.</small>
+        </label>
+
+        <label>
+          <span>Description</span>
+          <textarea name="description" rows="3" placeholder="Optional note"><%= editItem?.description || '' %></textarea>
+        </label>
+
+        <label>
+          <span>Trigger</span>
+          <input
+            type="text"
+            name="trigger"
+            value="<%= (editItem?.triggers || []).join(', ') || editItem?.trigger || '' %>"
+            placeholder="Optional trigger list, comma separated"
+          />
+        </label>
+
+        <% if (!editItem) { %>
+          <label>
+            <span>LoRA File</span>
+            <input type="file" name="loraFile" accept=".safetensors" required />
+            <small class="muted">Only <code>.safetensors</code> files are accepted.</small>
+          </label>
+          <div class="upload-progress-panel" id="lora-upload-progress" hidden>
+            <div class="upload-progress-head">
+              <strong id="lora-upload-status">Preparing upload</strong>
+              <span class="muted" id="lora-upload-percent">0%</span>
+            </div>
+            <div class="upload-progress-bar" aria-hidden="true">
+              <div class="upload-progress-fill" id="lora-upload-fill"></div>
+            </div>
+            <div class="muted" id="lora-upload-detail">Waiting to start.</div>
+          </div>
+        <% } else { %>
+          <div class="notice">
+            <strong>Stored file:</strong> <code><%= editItem.originalFileName %></code><br />
+            <strong>Backend filename:</strong> <code><%= editItem.backendFileName %></code>
+          </div>
+        <% } %>
+
+        <div class="button-row">
+          <button class="button" type="submit"><%= editItem ? "Save LoRA" : "Upload LoRA" %></button>
+          <% if (editItem) { %>
+            <a class="button button-secondary" href="/loras">Cancel</a>
+          <% } %>
+        </div>
+      </form>
+    </article>
+
+    <article class="panel-card">
+      <h2>Available LoRAs</h2>
+      <% if (!loras.length) { %>
+        <p class="muted">No LoRAs uploaded yet.</p>
+      <% } else { %>
+        <div class="list-table">
+          <% loras.forEach((lora) => { %>
+            <% const canModify = currentUser?.role === 'admin' || currentUser?.id === lora.ownerUserId; %>
+            <div class="list-row static-row">
+              <div>
+                <strong><%= lora.displayName || lora.name %></strong>
+                <span>
+                  <%= lora.isPublic ? 'public' : 'private' %>
+                  · <%= (Number(lora.sizeBytes || 0) / (1024 * 1024)).toFixed(1) %> MB
+                  <% if (lora.syncStatus === 'processing') { %>
+                    · <strong class="status-chip status-chip-warning">Processing</strong>
+                  <% } else if (lora.syncStatus === 'failed') { %>
+                    · <strong class="status-chip status-chip-danger">Failed</strong>
+                  <% } else { %>
+                    · <strong class="status-chip status-chip-success">Ready</strong>
+                  <% } %>
+                  <% if (lora.ownerUsername) { %>
+                    · owned by <%= lora.ownerUsername %>
+                  <% } %>
+                </span>
+                <div class="muted"><code><%= lora.backendFileName %></code> · <%= lora.originalFileName %></div>
+                <% if (lora.category) { %>
+                  <div class="muted">Category: <code><%= lora.category %></code></div>
+                <% } %>
+                <% if (lora.triggers?.length) { %>
+                  <div class="muted">
+                    Trigger<%= lora.triggers.length > 1 ? 's' : '' %>:
+                    <code><%= lora.triggers.join(', ') %></code>
+                  </div>
+                <% } %>
+                <% if (lora.description) { %>
+                  <div class="muted"><%= lora.description %></div>
+                <% } %>
+                <% if (lora.syncStatus === 'failed' && lora.syncError) { %>
+                  <div class="muted">Sync error: <%= lora.syncError %></div>
+                <% } %>
+              </div>
+              <div class="inline-actions">
+                <% if (canModify) { %>
+                  <a href="/loras/<%= lora.id %>">Edit</a>
+                  <form action="/loras/<%= lora.id %>/delete" method="post">
+                    <button type="submit" class="button-link">Delete</button>
+                  </form>
+                <% } else { %>
+                  <span class="muted">View only</span>
+                <% } %>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </article>
+  </section>
+</main>
+<% if (!editItem) { %>
+  <script>
+    (() => {
+      const form = document.getElementById("lora-upload-form");
+      if (!form) {
+        return;
+      }
+
+      const submitButton = form.querySelector('button[type="submit"]');
+      const progressPanel = document.getElementById("lora-upload-progress");
+      const statusLabel = document.getElementById("lora-upload-status");
+      const percentLabel = document.getElementById("lora-upload-percent");
+      const detailLabel = document.getElementById("lora-upload-detail");
+      const fill = document.getElementById("lora-upload-fill");
+
+      const formatBytes = (value) => {
+        const bytes = Number(value) || 0;
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+      };
+
+      const setProgress = (percent, status, detail) => {
+        const normalized = Math.max(0, Math.min(100, Number(percent) || 0));
+        progressPanel.hidden = false;
+        fill.style.width = `${normalized}%`;
+        percentLabel.textContent = `${Math.round(normalized)}%`;
+        if (status) statusLabel.textContent = status;
+        if (detail) detailLabel.textContent = detail;
+      };
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        const formData = new FormData(form);
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", form.action, true);
+        xhr.setRequestHeader("X-Requested-With", "fetch");
+
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.textContent = "Uploading LoRA...";
+        }
+
+        setProgress(0, "Starting upload", "Preparing request.");
+
+        xhr.upload.addEventListener("progress", (progressEvent) => {
+          if (!progressEvent.lengthComputable) {
+            setProgress(0, "Uploading LoRA", "Transferred data, waiting for final size.");
+            return;
+          }
+          const percent = (progressEvent.loaded / progressEvent.total) * 100;
+          setProgress(
+            percent,
+            percent >= 100 ? "Processing on server" : "Uploading LoRA",
+            `${formatBytes(progressEvent.loaded)} / ${formatBytes(progressEvent.total)}`
+          );
+        });
+
+        xhr.addEventListener("load", () => {
+          let payload = null;
+          try {
+            payload = JSON.parse(xhr.responseText || "{}");
+          } catch {
+            payload = null;
+          }
+
+          if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) {
+            setProgress(100, "Upload received", "Server is processing the worker transfer.");
+            const redirectUrl = payload.redirect || "/loras";
+            window.location.assign(window.__sitePath ? window.__sitePath(redirectUrl) : redirectUrl);
+            return;
+          }
+
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Upload LoRA";
+          }
+          const rawError = String(xhr.responseText || "").trim();
+          const fallbackError =
+            rawError && !rawError.startsWith("<!DOCTYPE html")
+              ? rawError.slice(0, 240)
+              : `Upload failed (HTTP ${xhr.status || "?"}).`;
+          setProgress(100, "Upload failed", payload?.error || fallbackError);
+        });
+
+        xhr.addEventListener("error", () => {
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Upload LoRA";
+          }
+          setProgress(100, "Upload failed", "Network error during upload request.");
+        });
+
+        xhr.addEventListener("abort", () => {
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = "Upload LoRA";
+          }
+          setProgress(100, "Upload canceled", "The upload request was interrupted.");
+        });
+
+        xhr.send(formData);
+      });
+    })();
+  </script>
+<% } %>
+<%- include("../partials/foot") %>

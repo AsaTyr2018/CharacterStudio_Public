@@ -1,0 +1,6 @@
+{
+  "comfyHost": "192.168.1.197:8188",
+  "comfyApiKey": "",
+  "cleanupPrompt": "upscale. remove all but character. normalize pose standing",
+  "systemPrompt": "Keep Original Style"
+}

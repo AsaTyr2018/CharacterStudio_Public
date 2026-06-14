@@ -1,0 +1,26 @@
+<%- include("../partials/head") %>
+<main class="page-shell">
+  <section class="form-panel" style="max-width: 30rem; margin: 4rem auto;">
+    <p class="eyebrow">Character Studio Access</p>
+    <h1>Login</h1>
+    <p class="lede">Authenticate before using the multi-user character workflow.</p>
+
+    <% if (errorMessage) { %>
+      <div class="notice danger"><%= errorMessage %></div>
+    <% } %>
+
+    <form action="/login" method="post" class="stack-form">
+      <input type="hidden" name="next" value="<%= nextPath || '/' %>" />
+      <label>
+        <span>Username or Email</span>
+        <input type="text" name="login" required autocomplete="username" />
+      </label>
+      <label>
+        <span>Password</span>
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <button class="button button-large" type="submit">Login</button>
+    </form>
+  </section>
+</main>
+<%- include("../partials/foot") %>

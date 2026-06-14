@@ -1,0 +1,275 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="panel-card">
+    <div id="jobs-live-root"></div>
+  </section>
+</main>
+
+<script id="jobs-initial-data" type="application/json"><%- JSON.stringify(jobs) %></script>
+<script>
+  (() => {
+    const root = document.getElementById("jobs-live-root");
+    const initialNode = document.getElementById("jobs-initial-data");
+    if (!root || !initialNode) {
+      return;
+    }
+
+    const dateFormatter = new Intl.DateTimeFormat("de-DE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    const parseInitialData = () => {
+      try {
+        return JSON.parse(initialNode.textContent || "[]");
+      } catch {
+        return [];
+      }
+    };
+
+    const formatDateSafe = (value) => {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return String(value || "");
+      }
+      return dateFormatter.format(date);
+    };
+
+    const formatRetentionCountdown = (value) => {
+      const expiresAt = new Date(value || "").getTime();
+      if (!Number.isFinite(expiresAt)) {
+        return "Review window";
+      }
+      const remainingMs = Math.max(0, expiresAt - Date.now());
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `Review ${minutes}:${String(seconds).padStart(2, "0")}`;
+    };
+
+    const createNode = (tagName, className, text) => {
+      const node = document.createElement(tagName);
+      if (className) {
+        node.className = className;
+      }
+      if (typeof text === "string") {
+        node.textContent = text;
+      }
+      return node;
+    };
+
+    const rowsById = new Map();
+    let listTable = null;
+    let emptyState = null;
+    let lastSnapshot = "";
+    let requestInFlight = false;
+
+    const snapshotForJobs = (jobs) =>
+      JSON.stringify(
+        (Array.isArray(jobs) ? jobs : []).map((job) => ({
+          id: job.id,
+          title: job.title,
+          ownerUsername: job.ownerUsername || "",
+          type: job.type,
+          status: job.status,
+          queuePosition: job.queuePosition || null,
+          retentionExpiresAt: job.retentionExpiresAt || null,
+          createdAt: job.createdAt,
+          current: job.progress?.current || 0,
+          total: job.progress?.total || 0,
+          progressMessage: job.progress?.message || "",
+          error: job.error?.message || "",
+          hasResult: Boolean(job.result),
+          isArchived: Boolean(job.isArchived),
+        }))
+      );
+
+    const ensureListTable = () => {
+      if (!listTable) {
+        listTable = createNode("div", "list-table");
+        root.appendChild(listTable);
+      }
+      if (emptyState) {
+        emptyState.remove();
+        emptyState = null;
+      }
+      return listTable;
+    };
+
+    const showEmptyState = () => {
+      if (listTable) {
+        listTable.remove();
+        listTable = null;
+      }
+      rowsById.clear();
+      if (!emptyState) {
+        emptyState = createNode("p", "muted", "No jobs available yet.");
+        root.appendChild(emptyState);
+      }
+    };
+
+    const createRow = (job) => {
+      const row = createNode("div", "list-row static-row");
+      row.dataset.jobId = job.id;
+
+      const link = createNode("a", "list-row-link");
+      const left = createNode("div");
+      const titleNode = createNode("strong");
+      const typeNode = createNode("span");
+      left.appendChild(titleNode);
+      left.appendChild(typeNode);
+
+      const right = createNode("div");
+      const statusNode = createNode("strong", "status");
+      const queueNode = createNode("span");
+      const createdNode = createNode("span");
+      right.appendChild(statusNode);
+      right.appendChild(queueNode);
+      right.appendChild(createdNode);
+
+      link.appendChild(left);
+      link.appendChild(right);
+
+      const deleteForm = createNode("form");
+      deleteForm.method = "post";
+      deleteForm.onsubmit = () => confirm("Delete this job including its files?");
+      const deleteButton = createNode("button", "button-link danger-link", "Delete");
+      deleteButton.type = "submit";
+      deleteForm.appendChild(deleteButton);
+      const actions = createNode("div", "inline-actions");
+      actions.appendChild(deleteForm);
+
+      row.appendChild(link);
+      row.appendChild(actions);
+      row._refs = {
+        link,
+        titleNode,
+        typeNode,
+        statusNode,
+        queueNode,
+        createdNode,
+        deleteForm,
+      };
+      return row;
+    };
+
+    const updateRow = (row, job) => {
+      const refs = row._refs;
+      if (!refs) {
+        return;
+      }
+
+      refs.link.href = `/jobs/${job.id}`;
+      refs.titleNode.textContent =
+        job.ownerUsername ? `${job.ownerUsername} / ${job.title || "Job"}` : job.title || "Job";
+      refs.typeNode.textContent = job.type || "";
+      refs.createdNode.textContent = formatDateSafe(job.createdAt);
+      refs.deleteForm.action = `/jobs/${job.id}/delete`;
+
+      const status = job.status || "queued";
+      const current = Number(job.progress?.current || 0);
+      const total = Number(job.progress?.total || 0);
+      const progressSuffix = total > 0 ? ` ${current}/${total}` : "";
+      const nextStatusText = `${status}${progressSuffix}`;
+      const statusChanged = refs.statusNode.textContent !== nextStatusText;
+      const nextQueueText =
+        (status === "queued" || status === "queued_for_review") && Number.isInteger(job.queuePosition)
+          ? `Queue #${job.queuePosition}`
+          : status === "retained"
+            ? formatRetentionCountdown(job.retentionExpiresAt)
+          : "";
+      const queueChanged = refs.queueNode.textContent !== nextQueueText;
+      refs.statusNode.className = `status status-${status}`;
+      refs.statusNode.textContent = nextStatusText;
+      refs.queueNode.textContent = nextQueueText;
+      refs.createdNode.textContent =
+        status === "queued" || status === "queued_for_review"
+          ? `Created ${formatDateSafe(job.createdAt)}`
+          : formatDateSafe(job.createdAt);
+
+      if (statusChanged || queueChanged) {
+        row.classList.add("live-update");
+        clearTimeout(row._liveUpdateTimer);
+        row._liveUpdateTimer = setTimeout(() => {
+          row.classList.remove("live-update");
+        }, 420);
+      }
+    };
+
+    const upsertRow = (job) => {
+      let row = rowsById.get(job.id);
+      if (!row) {
+        row = createRow(job);
+        rowsById.set(job.id, row);
+      }
+      updateRow(row, job);
+      return row;
+    };
+
+    const renderJobs = (jobs) => {
+      const jobList = Array.isArray(jobs) ? jobs : [];
+      if (jobList.length === 0) {
+        showEmptyState();
+        return;
+      }
+
+      const table = ensureListTable();
+      const seenIds = new Set();
+
+      jobList.forEach((job) => {
+        if (!job?.id) {
+          return;
+        }
+        const row = upsertRow(job);
+        table.appendChild(row);
+        seenIds.add(job.id);
+      });
+
+      for (const [jobId, row] of rowsById.entries()) {
+        if (seenIds.has(jobId)) {
+          continue;
+        }
+        row.remove();
+        rowsById.delete(jobId);
+      }
+    };
+
+    const applyIfChanged = (jobs) => {
+      const snapshot = snapshotForJobs(jobs);
+      if (snapshot === lastSnapshot) {
+        return;
+      }
+      lastSnapshot = snapshot;
+      renderJobs(jobs);
+    };
+
+    const refreshJobs = async () => {
+      if (requestInFlight) {
+        return;
+      }
+      requestInFlight = true;
+      try {
+        const response = await fetch("/jobs.json", { cache: "no-store" });
+        if (!response.ok) {
+          return;
+        }
+        const jobs = await response.json();
+        applyIfChanged(jobs);
+      } catch {
+        // Ignore transient polling failures.
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    applyIfChanged(parseInitialData());
+    setInterval(refreshJobs, 2500);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        refreshJobs();
+      }
+    });
+  })();
+</script>
+<%- include("../partials/foot") %>

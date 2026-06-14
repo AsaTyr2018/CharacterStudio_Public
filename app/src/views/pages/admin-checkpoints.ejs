@@ -1,0 +1,160 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell compact-page-shell">
+  <section class="panel-card">
+    <div class="section-head">
+      <h1>Checkpoint Manager</h1>
+      <p class="muted">Central source of truth for T2I, I2I, T23D and I23D checkpoint routing.</p>
+    </div>
+    <% if (saved) { %>
+      <p class="status status-completed">Checkpoint settings saved.</p>
+    <% } %>
+    <% if (refreshed) { %>
+      <p class="status status-completed">Checkpoint availability refreshed from ComfyUI.</p>
+    <% } %>
+    <% if (created) { %>
+      <p class="status status-completed">Checkpoint added to registry.</p>
+    <% } %>
+
+    <div class="inline-actions" style="justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+      <form method="post" action="/admin/checkpoints/refresh">
+        <button class="button button-secondary" type="submit">Refresh Availability</button>
+      </form>
+      <span class="muted">Entries: <strong><%= Array.isArray(entries) ? entries.length : 0 %></strong></span>
+    </div>
+
+    <form method="post" action="/admin/checkpoints/defaults" class="form-shell">
+      <div class="grid-two">
+        <label class="field">
+          <span>T2I Default</span>
+          <select name="t2i" required>
+            <% (Array.isArray(entries) ? entries : []).filter((entry) => entry.supportsT2I).forEach((entry) => { %>
+              <option value="<%= entry.checkpointName %>" <%= defaults?.t2i === entry.checkpointName ? "selected" : "" %>>
+                <%= entry.displayName %> <%= entry.isAvailable ? "" : "(unavailable)" %>
+              </option>
+            <% }) %>
+          </select>
+        </label>
+        <label class="field">
+          <span>I2I Default</span>
+          <select name="i2i" required>
+            <% (Array.isArray(entries) ? entries : []).filter((entry) => entry.supportsI2I).forEach((entry) => { %>
+              <option value="<%= entry.checkpointName %>" <%= defaults?.i2i === entry.checkpointName ? "selected" : "" %>>
+                <%= entry.displayName %> <%= entry.isAvailable ? "" : "(unavailable)" %>
+              </option>
+            <% }) %>
+          </select>
+        </label>
+        <label class="field">
+          <span>T23D Local T2I Default</span>
+          <select name="t23d" required>
+            <% (Array.isArray(entries) ? entries : []).filter((entry) => entry.supportsT23D).forEach((entry) => { %>
+              <option value="<%= entry.checkpointName %>" <%= defaults?.t23d === entry.checkpointName ? "selected" : "" %>>
+                <%= entry.displayName %> <%= entry.isAvailable ? "" : "(unavailable)" %>
+              </option>
+            <% }) %>
+          </select>
+        </label>
+        <label class="field">
+          <span>I23D Default</span>
+          <select name="i23d" required>
+            <% (Array.isArray(entries) ? entries : []).filter((entry) => entry.supportsI23D).forEach((entry) => { %>
+              <option value="<%= entry.checkpointName %>" <%= defaults?.i23d === entry.checkpointName ? "selected" : "" %>>
+                <%= entry.displayName %> <%= entry.isAvailable ? "" : "(unavailable)" %>
+              </option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+      <div class="inline-actions" style="margin-top:1rem;">
+        <button class="button" type="submit">Save Defaults</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel-card">
+    <div class="section-head">
+      <h2>Add Checkpoint</h2>
+      <p class="muted">Manual registration for custom or not-yet-discovered models.</p>
+    </div>
+    <form method="post" action="/admin/checkpoints" class="form-shell">
+      <div class="grid-two">
+        <label class="field">
+          <span>Checkpoint Name</span>
+          <input type="text" name="checkpointName" placeholder="model.safetensors" required />
+        </label>
+        <label class="field">
+          <span>Display Name</span>
+          <input type="text" name="displayName" placeholder="Readable label" />
+        </label>
+        <label class="field">
+          <span>Category</span>
+          <input type="text" name="category" placeholder="qwen / ponyxl / hunyuan3d" />
+        </label>
+        <label class="field">
+          <span>Model Profile Id (optional)</span>
+          <input type="text" name="modelProfileId" placeholder="profile-id" />
+        </label>
+        <label class="field">
+          <span>Priority</span>
+          <input type="number" name="priority" value="100" />
+        </label>
+      </div>
+      <div class="inline-actions" style="margin-top:.75rem;flex-wrap:wrap;">
+        <label><input type="checkbox" name="supportsT2I" value="1" /> T2I</label>
+        <label><input type="checkbox" name="supportsI2I" value="1" /> I2I</label>
+        <label><input type="checkbox" name="supportsT23D" value="1" /> T23D</label>
+        <label><input type="checkbox" name="supportsI23D" value="1" /> I23D</label>
+        <label><input type="checkbox" name="isActive" value="1" checked /> Active</label>
+      </div>
+      <div class="inline-actions" style="margin-top:.75rem;">
+        <button class="button" type="submit">Add / Upsert Checkpoint</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel-card">
+    <div class="section-head">
+      <h2>Registry Entries</h2>
+      <p class="muted">Compact edit rows. Save per row.</p>
+    </div>
+    <div class="list-table">
+      <% (Array.isArray(entries) ? entries : []).forEach((entry) => { %>
+        <div class="list-row static-row" style="display:block;">
+          <form method="post" action="/admin/checkpoints/<%= entry.id %>" class="form-shell" style="gap:.5rem;">
+            <div class="inline-actions" style="justify-content:space-between;gap:.75rem;">
+              <strong><%= entry.checkpointName %></strong>
+              <span class="muted"><%= entry.isAvailable ? "available" : "unavailable" %></span>
+            </div>
+            <div class="grid-two">
+              <label class="field">
+                <span>Display</span>
+                <input type="text" name="displayName" value="<%= entry.displayName %>" />
+              </label>
+              <label class="field">
+                <span>Category</span>
+                <input type="text" name="category" value="<%= entry.category %>" />
+              </label>
+              <label class="field">
+                <span>Model Profile Id</span>
+                <input type="text" name="modelProfileId" value="<%= entry.modelProfileId || '' %>" />
+              </label>
+              <label class="field">
+                <span>Priority</span>
+                <input type="number" name="priority" value="<%= Number(entry.priority || 100) %>" />
+              </label>
+            </div>
+            <div class="inline-actions" style="gap:1rem;flex-wrap:wrap;">
+              <label><input type="checkbox" name="supportsT2I" value="1" <%= entry.supportsT2I ? "checked" : "" %> /> T2I</label>
+              <label><input type="checkbox" name="supportsI2I" value="1" <%= entry.supportsI2I ? "checked" : "" %> /> I2I</label>
+              <label><input type="checkbox" name="supportsT23D" value="1" <%= entry.supportsT23D ? "checked" : "" %> /> T23D</label>
+              <label><input type="checkbox" name="supportsI23D" value="1" <%= entry.supportsI23D ? "checked" : "" %> /> I23D</label>
+              <label><input type="checkbox" name="isActive" value="1" <%= entry.isActive ? "checked" : "" %> /> Active</label>
+              <button class="button button-small button-secondary" type="submit">Save Row</button>
+            </div>
+          </form>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+</main>

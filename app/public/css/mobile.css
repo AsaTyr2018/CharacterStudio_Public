@@ -1,0 +1,879 @@
+:root {
+  --m-safe-top: env(safe-area-inset-top, 0px);
+  --m-safe-right: env(safe-area-inset-right, 0px);
+  --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --m-safe-left: env(safe-area-inset-left, 0px);
+  --m-shell-pad-x: clamp(0.68rem, 2.8vw, 0.92rem);
+  --m-shell-pad-y: clamp(0.58rem, 2.2vw, 0.84rem);
+  --m-gap: clamp(0.56rem, 2.2vw, 0.8rem);
+  --m-radius: 0.82rem;
+}
+
+body.mobile-site {
+  background: #0f141a;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body.mobile-site.mobile-menu-open {
+  overflow: hidden;
+}
+
+.mobile-site .page-shell {
+  width: min(100%, 44rem);
+  margin: 0 auto;
+  padding: calc(var(--m-shell-pad-y) + var(--m-safe-top) * 0.04) calc(var(--m-shell-pad-x) + var(--m-safe-right) * 0.1) calc(var(--m-shell-pad-y) + var(--m-safe-bottom));
+  display: grid;
+  gap: var(--m-gap);
+}
+
+.mobile-site .page-intro,
+.mobile-site .workspace-head,
+.mobile-site .panel-card,
+.mobile-site .form-panel,
+.mobile-site .compact-panel,
+.mobile-site .compact-form-panel,
+.mobile-site .status-card,
+.mobile-site .stat-card,
+.mobile-site .job-status-card,
+.mobile-site .job-status-card-compact {
+  margin-top: 0;
+  border-radius: var(--m-radius);
+}
+
+.mobile-site .page-intro,
+.mobile-site .workspace-head,
+.mobile-site .panel-card,
+.mobile-site .form-panel,
+.mobile-site .compact-panel,
+.mobile-site .compact-form-panel {
+  padding: 0.86rem;
+}
+
+.mobile-site .workspace-head,
+.mobile-site .panel-card,
+.mobile-site .form-panel,
+.mobile-site .compact-panel {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.mobile-site h1,
+.mobile-site h2,
+.mobile-site h3 {
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+
+.mobile-site .page-intro h1,
+.mobile-site .workspace-head h1,
+.mobile-site .job-intro-title h1 {
+  font-size: clamp(1.14rem, 4.9vw, 1.42rem);
+  margin-bottom: 0.26rem;
+}
+
+.mobile-site .lede,
+.mobile-site .job-intro p,
+.mobile-site .status-card p,
+.mobile-site .metadata-value,
+.mobile-site .muted {
+  font-size: 0.82rem;
+  line-height: 1.38;
+}
+
+.mobile-site .eyebrow {
+  margin-bottom: 0.16rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+}
+
+.mobile-site .section-head {
+  gap: 0.42rem;
+  align-items: flex-start;
+  margin-bottom: 0.62rem;
+}
+
+.mobile-site .section-head h2 {
+  font-size: 0.97rem;
+}
+
+.mobile-site .section-head a,
+.mobile-site .section-head button {
+  font-size: 0.76rem;
+}
+
+.mobile-site a,
+.mobile-site button,
+.mobile-site input,
+.mobile-site select,
+.mobile-site textarea {
+  touch-action: manipulation;
+}
+
+.mobile-site input,
+.mobile-site select,
+.mobile-site textarea,
+.mobile-site button {
+  font-size: 16px;
+}
+
+.mobile-site .button {
+  min-height: 2.25rem;
+  border-radius: 0.66rem;
+}
+
+.mobile-site .button-small {
+  min-height: 2rem;
+  font-size: 0.76rem;
+}
+
+.mobile-site .button-large {
+  min-height: 2.72rem;
+}
+
+.mobile-site .button-row,
+.mobile-site .inline-actions,
+.mobile-site .tool-entry-actions,
+.mobile-site .retry-inline-actions,
+.mobile-site .archive-actions,
+.mobile-site .job-actions-compact,
+.mobile-site .retry-action-bar,
+.mobile-site .retry-action-bar-wrap,
+.mobile-site .mobile-nav-head-actions,
+.mobile-site .scenary-submit-bar {
+  display: flex;
+  gap: 0.46rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.mobile-site .button-row .button,
+.mobile-site .inline-actions .button,
+.mobile-site .tool-entry-actions .button,
+.mobile-site .retry-inline-actions .button,
+.mobile-site .archive-actions .button,
+.mobile-site .job-actions-compact .button,
+.mobile-site .retry-action-bar .button,
+.mobile-site .retry-action-bar-wrap .button,
+.mobile-site .scenary-submit-bar .button {
+  flex: 1 1 10.5rem;
+}
+
+.mobile-site .form-submit-row {
+  display: grid;
+  gap: 0.48rem;
+}
+
+.mobile-site .form-submit-row .button {
+  width: 100%;
+}
+
+.mobile-site .stack-form {
+  gap: 0.64rem;
+}
+
+.mobile-site .field,
+.mobile-site label {
+  gap: 0.32rem;
+}
+
+.mobile-site label > span,
+.mobile-site .field > span {
+  font-size: 0.78rem;
+  line-height: 1.28;
+}
+
+.mobile-site input[type="text"],
+.mobile-site input[type="number"],
+.mobile-site input[type="email"],
+.mobile-site input[type="password"],
+.mobile-site select,
+.mobile-site textarea {
+  min-height: 2.3rem;
+  border-radius: 0.64rem;
+  padding: 0.56rem 0.64rem;
+}
+
+.mobile-site textarea {
+  min-height: 7rem;
+}
+
+.mobile-site .form-grid,
+.mobile-site .form-grid-two,
+.mobile-site .grid,
+.mobile-site .grid-two,
+.mobile-site .two-column,
+.mobile-site .home-split,
+.mobile-site .job-detail-stack,
+.mobile-site .retry-modal-layout,
+.mobile-site .hero-grid,
+.mobile-site .status-grid,
+.mobile-site .docs-grid,
+.mobile-site .gallery-grid,
+.mobile-site .canvas-shell,
+.mobile-site .canvas-body,
+.mobile-site .canvas-sidebar-layout,
+.mobile-site .dashboard-main-grid,
+.mobile-site .dashboard-status-grid,
+.mobile-site .config-grid,
+.mobile-site .archive-grid,
+.mobile-site .i2v-primary-grid,
+.mobile-site .i2v-settings-grid,
+.mobile-site .i2v-config-grid,
+.mobile-site .retry-compare-grid,
+.mobile-site .scenary-transition-grid,
+.mobile-site .scenary-editor-frames,
+.mobile-site .option-grid,
+.mobile-site .account-workbench,
+.mobile-site .config-workbench {
+  grid-template-columns: 1fr !important;
+  gap: var(--m-gap) !important;
+}
+
+.mobile-site .hero-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.48rem !important;
+}
+
+.mobile-site .stat-card,
+.mobile-site .status-card {
+  padding: 0.68rem 0.72rem;
+}
+
+.mobile-site .stat-card span,
+.mobile-site .status-card span,
+.mobile-site .status-chip,
+.mobile-site .archive-status,
+.mobile-site .archive-subline,
+.mobile-site .archive-meta,
+.mobile-site .job-status-label,
+.mobile-site .job-status-chip {
+  font-size: 0.68rem;
+}
+
+.mobile-site .stat-card strong,
+.mobile-site .status-card strong,
+.mobile-site .job-status-value {
+  font-size: 1.04rem;
+}
+
+.mobile-site .list-table {
+  display: grid;
+  gap: 0.44rem;
+}
+
+.mobile-site .list-row,
+.mobile-site .list-row.static-row {
+  display: grid;
+  gap: 0.34rem;
+  align-items: flex-start;
+  padding: 0.72rem 0.76rem;
+  border-radius: 0.78rem;
+}
+
+.mobile-site .list-row > div {
+  width: 100%;
+}
+
+.mobile-site .list-row > div:last-child {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.mobile-site .list-row-link {
+  padding-right: 0;
+}
+
+.mobile-site .archive-toolbar,
+.mobile-site .archive-browse-actions,
+.mobile-site .archive-feature-nav,
+.mobile-site .archive-pagination {
+  display: grid;
+  gap: 0.46rem;
+}
+
+.mobile-site .archive-pagination-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+
+.mobile-site .archive-tile,
+.mobile-site .archive-group,
+.mobile-site .archive-browser,
+.mobile-site .archive-feature-link,
+.mobile-site .archive-group-head {
+  border-radius: 0.78rem;
+}
+
+.mobile-site .archive-tile-body,
+.mobile-site .archive-summary,
+.mobile-site .archive-group-head {
+  padding: 0.68rem;
+}
+
+.mobile-site .compact-head,
+.mobile-site .compact-inline,
+.mobile-site .compact-two {
+  gap: 0.42rem;
+}
+
+.mobile-site .job-status-toolbar,
+.mobile-site .job-status-toolbar-main,
+.mobile-site .job-status-toolbar-side {
+  display: grid;
+  gap: 0.56rem;
+}
+
+.mobile-site .job-status-toolbar-side {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mobile-site .metadata-grid {
+  gap: 0.42rem;
+}
+
+.mobile-site .metadata-item,
+.mobile-site .metadata-item-wide {
+  min-width: 0;
+  padding: 0.56rem 0.62rem;
+}
+
+.mobile-site .metadata-value,
+.mobile-site .metadata-key {
+  overflow-wrap: anywhere;
+}
+
+.mobile-site .retry-compare-card,
+.mobile-site .retry-preview-panel,
+.mobile-site .retry-compose-panel,
+.mobile-site .retry-stage,
+.mobile-site .candidate-list,
+.mobile-site .candidate-list-cleanup,
+.mobile-site .candidate-list-retry {
+  min-width: 0;
+}
+
+.mobile-site .retry-compare-image,
+.mobile-site .archive-preview-link,
+.mobile-site .prefill-source-preview,
+.mobile-site .scenary-frame-preview,
+.mobile-site .scenary-editor-frame-preview,
+.mobile-site .i2v-prefill-card img,
+.mobile-site .fusion-result-image,
+.mobile-site .qwen-quality-preview-frame,
+.mobile-site .account-preview-item img,
+.mobile-site .upload-dropzone img {
+  border-radius: 0.72rem;
+}
+
+.mobile-site .prompt-iterate-row,
+.mobile-site .i2v-inline-meta,
+.mobile-site .i2v-submit-row,
+.mobile-site .i2v-lora-actions,
+.mobile-site .i2v-lora-row-head,
+.mobile-site .i2v-lora-weight-controls,
+.mobile-site .i2v-lora-trigger-wrap,
+.mobile-site .scenary-transition-preview-row,
+.mobile-site .scenary-transition-lora-block,
+.mobile-site .scenary-transition-lora-rows,
+.mobile-site .scenary-upload-form,
+.mobile-site .qwen-quality-toggle,
+.mobile-site .config-actions,
+.mobile-site .account-preview-list,
+.mobile-site .archive-browse-form {
+  display: grid;
+  gap: 0.46rem;
+}
+
+.mobile-site .i2v-lora-picker,
+.mobile-site .i2v-lora-weight-field,
+.mobile-site .option-card,
+.mobile-site .toggle-label,
+.mobile-site .canvas-aspect-control,
+.mobile-site .canvas-extend-control,
+.mobile-site .canvas-extend-control-all {
+  min-width: 0;
+}
+
+.mobile-site .option-card {
+  border-radius: 0.72rem;
+}
+
+.mobile-site .option-copy strong {
+  font-size: 0.8rem;
+}
+
+.mobile-site .option-copy small {
+  font-size: 0.72rem;
+  line-height: 1.34;
+}
+
+.mobile-site .upload-dropzone,
+.mobile-site .fusion-dropzone,
+.mobile-site .i2v-source-dropzone,
+.mobile-site .qwen-quality-dropzone,
+.mobile-site .scenary-dropzone {
+  min-height: 6.6rem;
+  padding: 0.78rem;
+  border-radius: 0.76rem;
+}
+
+.mobile-site .upload-dropzone strong,
+.mobile-site .fusion-dropzone strong,
+.mobile-site .i2v-source-dropzone strong,
+.mobile-site .qwen-quality-dropzone strong,
+.mobile-site .scenary-dropzone strong {
+  font-size: 0.84rem;
+}
+
+.mobile-site .upload-dropzone span,
+.mobile-site .fusion-dropzone span,
+.mobile-site .i2v-source-dropzone span,
+.mobile-site .qwen-quality-dropzone span,
+.mobile-site .scenary-dropzone span,
+.mobile-site .upload-dropzone small,
+.mobile-site .fusion-dropzone small,
+.mobile-site .i2v-source-dropzone small,
+.mobile-site .qwen-quality-dropzone small,
+.mobile-site .scenary-dropzone small {
+  font-size: 0.72rem;
+}
+
+.mobile-site .canvas-page-shell,
+.mobile-site .canvas-v2-page-shell {
+  gap: 0.56rem;
+}
+
+.mobile-site .canvas-layout,
+.mobile-site .canvas-v2-layout,
+.mobile-site .canvas-shell,
+.mobile-site .canvas-v2-shell {
+  gap: 0.56rem;
+}
+
+.mobile-site .canvas-shell,
+.mobile-site .canvas-v2-shell {
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+}
+
+.mobile-site .canvas-stage-panel,
+.mobile-site .canvas-v2-stage-panel,
+.mobile-site .canvas-side-panel,
+.mobile-site .canvas-v2-side-panel {
+  min-height: 0;
+  overflow: visible;
+}
+
+.mobile-site .canvas-stage-wrap,
+.mobile-site .canvas-v2-stage-wrap {
+  min-height: clamp(18rem, 52svh, 34rem);
+  height: auto;
+  max-height: none;
+}
+
+.mobile-site .canvas-stage,
+.mobile-site .canvas-v2-stage-panel {
+  max-height: none;
+}
+
+.mobile-site .canvas-side-panel,
+.mobile-site .canvas-v2-side-panel,
+.mobile-site .canvas-sidebar {
+  position: static;
+  max-height: none;
+}
+
+.mobile-site .canvas-toolbar,
+.mobile-site .canvas-v2-toolbar,
+.mobile-site .canvas-toolbar-content,
+.mobile-site .canvas-toolbar-grid,
+.mobile-site .canvas-toolbar-side,
+.mobile-site .canvas-toolset,
+.mobile-site .canvas-v2-toolset,
+.mobile-site .canvas-v2-tab-strip,
+.mobile-site .canvas-v2-tab-panels {
+  gap: 0.46rem;
+}
+
+.mobile-site .canvas-toolbar-collapsible,
+.mobile-site .canvas-v2-tab-panel,
+.mobile-site .canvas-stage-panel,
+.mobile-site .canvas-v2-stage-panel {
+  border-radius: 0.74rem;
+}
+
+.mobile-site .canvas-toolbar-toggle,
+.mobile-site .canvas-file-trigger {
+  width: 100%;
+}
+
+.mobile-site .canvas-v2-tab-button {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mobile-site .scenary-editor-shell,
+.mobile-site .scenary-shell,
+.mobile-site .scenary-upload-panel,
+.mobile-site .scenary-editor-settings,
+.mobile-site .scenary-transition-card,
+.mobile-site .scenary-editor-frame-card,
+.mobile-site .scenary-frame-card {
+  min-width: 0;
+}
+
+.mobile-site .scenary-transition-arrow {
+  display: none;
+}
+
+.mobile-site .scenary-frame-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.mobile-site .scenary-editor-frame-preview,
+.mobile-site .scenary-frame-preview {
+  aspect-ratio: 4 / 3;
+}
+
+.mobile-site .fusion-layout,
+.mobile-site .fusion-form-panel,
+.mobile-site .fusion-output-panel,
+.mobile-site .qwen-quality-layout,
+.mobile-site .qwen-quality-panel,
+.mobile-site .qwen-quality-result-panel,
+.mobile-site .config-shell,
+.mobile-site .config-side,
+.mobile-site .config-side-card,
+.mobile-site .config-main-panel,
+.mobile-site .account-shell,
+.mobile-site .account-password-main,
+.mobile-site .account-password-form,
+.mobile-site .account-preview-item,
+.mobile-site .upload-center,
+.mobile-site .archive-browser,
+.mobile-site .archive-group-shell,
+.mobile-site .admin-users,
+.mobile-site .admin-checkpoints,
+.mobile-site .admin-queue-manager {
+  min-width: 0;
+}
+
+.mobile-site .archive-search-field,
+.mobile-site .config-form,
+.mobile-site .account-password-form,
+.mobile-site .report-widget-form {
+  gap: 0.52rem;
+}
+
+.mobile-site .toggle-switch {
+  min-height: 2rem;
+}
+
+.mobile-site .toggle-switch-track {
+  min-width: 2.8rem;
+}
+
+.mobile-site .toggle-switch-thumb {
+  width: 1rem;
+  height: 1rem;
+}
+
+.mobile-site .site-toast-root {
+  left: calc(var(--m-shell-pad-x) + var(--m-safe-left));
+  right: calc(var(--m-shell-pad-x) + var(--m-safe-right));
+  bottom: calc(var(--m-shell-pad-y) + var(--m-safe-bottom));
+  width: auto;
+}
+
+.mobile-site .lightbox,
+.mobile-site .action-modal {
+  align-items: flex-start;
+  padding-top: max(4rem, calc(var(--m-safe-top) + 3.6rem));
+}
+
+.mobile-site .lightbox {
+  padding-left: max(var(--m-shell-pad-x), var(--m-safe-left));
+  padding-right: max(var(--m-shell-pad-x), var(--m-safe-right));
+}
+
+.mobile-site .lightbox-content {
+  width: 100%;
+  max-height: none;
+  padding: 0.78rem;
+}
+
+.mobile-site .lightbox-content video,
+.mobile-site .lightbox-content model-viewer,
+.mobile-site .lightbox-content img {
+  max-height: 62vh;
+  min-height: 0;
+}
+
+.mobile-site .action-modal-dialog,
+.mobile-site .action-modal-dialog-wide {
+  width: min(96vw, 52rem);
+  max-height: min(90vh, 52rem);
+  min-height: 0;
+  border-radius: 0.84rem;
+}
+
+.mobile-site .mobile-hide {
+  display: none !important;
+}
+
+.mobile-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 52;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: calc(0.58rem + var(--m-safe-top)) calc(var(--m-shell-pad-x) + var(--m-safe-right) * 0.1) 0.58rem calc(var(--m-shell-pad-x) + var(--m-safe-left) * 0.1);
+  background: rgba(12, 17, 23, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.mobile-site-header-modern {
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.16);
+}
+
+.mobile-brand {
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  min-width: 0;
+}
+
+.mobile-brand span {
+  opacity: 0.72;
+}
+
+.mobile-header-side {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+}
+
+.mobile-header-side .button {
+  flex-shrink: 0;
+}
+
+.top-billing-compact {
+  min-width: 0;
+  max-width: 10rem;
+  padding: 0.42rem 0.5rem;
+}
+
+.top-billing-compact .top-billing-label {
+  font-size: 0.61rem;
+}
+
+.top-billing-compact strong {
+  font-size: 0.73rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-nav-sheet[hidden] {
+  display: none;
+}
+
+.mobile-nav-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+}
+
+.mobile-nav-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.mobile-nav-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(86vw, 22rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.88rem;
+  padding: calc(0.92rem + var(--m-safe-top) * 0.4) 0.9rem calc(0.9rem + var(--m-safe-bottom)) 0.9rem;
+  background: #121920;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.35);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-ops-link {
+  flex-shrink: 0;
+}
+
+.mobile-nav-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.mobile-nav-head small {
+  display: block;
+  color: rgba(255, 255, 255, 0.62);
+  margin-top: 0.15rem;
+}
+
+.mobile-nav-groups {
+  display: grid;
+  gap: 0.82rem;
+}
+
+.mobile-nav-group {
+  display: grid;
+  gap: 0.34rem;
+}
+
+.mobile-nav-group-label {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.mobile-nav-links {
+  display: grid;
+  gap: 0.34rem;
+}
+
+.mobile-nav-links a,
+.mobile-nav-link {
+  display: block;
+  padding: 0.68rem 0.72rem;
+  border-radius: 0.66rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  text-decoration: none;
+}
+
+.mobile-nav-links a strong,
+.mobile-nav-link strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.mobile-nav-links a small,
+.mobile-nav-link small {
+  display: block;
+  margin-top: 0.14rem;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.7rem;
+  line-height: 1.34;
+}
+
+.mobile-nav-link.is-disabled {
+  color: rgba(255, 255, 255, 0.58);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.mobile-nav-logout {
+  margin-top: auto;
+}
+
+.mobile-site .report-widget {
+  right: calc(var(--m-shell-pad-x) + var(--m-safe-right));
+  bottom: calc(var(--m-shell-pad-y) + var(--m-safe-bottom));
+  left: calc(var(--m-shell-pad-x) + var(--m-safe-left));
+  align-items: stretch;
+}
+
+.mobile-site .report-widget-toggle {
+  align-self: flex-end;
+}
+
+.mobile-site .report-widget-panel {
+  width: auto;
+  border-radius: 0.8rem;
+}
+
+@media (max-width: 560px) {
+  .mobile-site .hero-grid,
+  .mobile-site .job-status-toolbar-side,
+  .mobile-site .scenary-frame-strip {
+    grid-template-columns: 1fr !important;
+  }
+
+  .mobile-site .button-row .button,
+  .mobile-site .inline-actions .button,
+  .mobile-site .tool-entry-actions .button,
+  .mobile-site .archive-actions .button,
+  .mobile-site .retry-inline-actions .button,
+  .mobile-site .retry-action-bar .button,
+  .mobile-site .retry-action-bar-wrap .button,
+  .mobile-site .job-actions-compact .button {
+    flex: 1 1 100%;
+  }
+
+  .mobile-site .list-row > div:last-child {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mobile-site .mobile-header-side .top-billing-compact {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --m-shell-pad-x: 0.58rem;
+    --m-shell-pad-y: 0.5rem;
+    --m-gap: 0.5rem;
+  }
+
+  .mobile-site .page-intro h1,
+  .mobile-site .workspace-head h1,
+  .mobile-site .job-intro-title h1 {
+    font-size: 1.08rem;
+  }
+
+  .mobile-site .lede,
+  .mobile-site .job-intro p,
+  .mobile-site .status-card p,
+  .mobile-site .metadata-value,
+  .mobile-site .muted {
+    font-size: 0.78rem;
+  }
+
+  .mobile-site .page-intro,
+  .mobile-site .workspace-head,
+  .mobile-site .panel-card,
+  .mobile-site .form-panel,
+  .mobile-site .compact-panel,
+  .mobile-site .compact-form-panel {
+    padding: 0.72rem;
+  }
+
+  .mobile-site .mobile-header-side {
+    gap: 0.34rem;
+  }
+
+  .mobile-site .mobile-nav-panel {
+    width: 100%;
+    border-left: none;
+  }
+}

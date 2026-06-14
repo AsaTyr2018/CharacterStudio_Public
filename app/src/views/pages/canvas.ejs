@@ -1,0 +1,1237 @@
+<%
+  const reservationLocked = Boolean(blockedByOtherUser);
+  const generationLocked = Boolean(generationBlockedForCurrentUser);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell canvas-page-shell">
+  <section class="panel-card canvas-shell">
+    <div class="canvas-layout">
+      <section class="canvas-stage-panel">
+        <div class="canvas-editor-head">
+          <label class="canvas-prompt-block">
+            <span>Prompt</span>
+            <textarea id="canvas-prompt" rows="3" placeholder="Describe what should change. Use a painted mask when the edit should stay local."></textarea>
+          </label>
+        </div>
+
+        <div class="canvas-stage-wrap">
+          <div class="canvas-stage-empty" id="canvas-empty-state">Drop an image here or use Load Image.</div>
+          <div class="canvas-stage-viewport" id="canvas-stage-viewport" hidden>
+            <div class="canvas-stage" id="canvas-stage">
+            <img id="canvas-base-image" alt="Canvas source" />
+            <canvas id="canvas-mask-layer"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="canvas-side-panel">
+        <% if (canManageCanvasReservation) { %>
+          <div class="canvas-lock-row">
+            <span class="canvas-lock-label">Admin only</span>
+            <label class="toggle-switch <%= reservation.active ? 'is-active' : '' %>">
+              <% if (!reservation.active || reservedByCurrentUser) { %>
+                <form action="<%= reservation.active ? '/canvas/release' : '/canvas/reserve' %>" method="post">
+                  <button class="toggle-switch-button" type="submit" aria-label="<%= reservation.active ? 'Release reservation' : 'Reserve session' %>">
+                    <span class="toggle-switch-track">
+                      <span class="toggle-switch-thumb"></span>
+                    </span>
+                  </button>
+                </form>
+              <% } else { %>
+                <span class="toggle-switch-track is-disabled">
+                  <span class="toggle-switch-thumb"></span>
+                </span>
+              <% } %>
+            </label>
+          </div>
+        <% } %>
+
+        <div class="canvas-toolbar canvas-toolbar-side">
+          <section class="canvas-toolbar-group">
+            <p class="canvas-toolbar-title">File</p>
+            <div class="canvas-toolbar-grid">
+              <label class="button button-secondary button-compact canvas-file-trigger">
+                <input id="canvas-image-input" type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif" hidden />
+                Load Image
+              </label>
+              <button class="button button-secondary button-compact" id="canvas-send-to-i2i" type="button" disabled>Send To I2I</button>
+              <button class="button button-secondary button-compact" id="canvas-save-to-job" type="button" disabled>Save Back To Job</button>
+              <button class="button button-secondary button-compact" id="canvas-download" type="button" disabled>Download PNG</button>
+            </div>
+          </section>
+
+          <section class="canvas-toolbar-group canvas-toolbar-collapsible is-open" id="canvas-tools-section">
+            <button
+              class="canvas-toolbar-toggle"
+              id="canvas-tools-toggle"
+              type="button"
+              aria-expanded="true"
+              aria-controls="canvas-tools-content"
+            >
+              <span class="canvas-toolbar-title">Canvas</span>
+            </button>
+            <div id="canvas-tools-content" class="canvas-toolbar-content">
+            <label class="compact-inline canvas-aspect-control">
+              <span>Aspect</span>
+              <select id="canvas-target-aspect">
+                <% (canvasAspectRatioOptions || []).forEach((item) => { %>
+                  <option value="<%= item %>" <%= item === "9:16" ? "selected" : "" %>><%= item %></option>
+                <% }) %>
+              </select>
+            </label>
+            <button class="button button-secondary button-compact" id="canvas-change-aspect" type="button" disabled>Change Aspect</button>
+            <div class="canvas-extend-grid">
+              <label class="compact-inline canvas-extend-control canvas-extend-control-all">
+                <span>All</span>
+                <input id="canvas-extend-all" type="number" min="0" max="4096" step="1" value="0" inputmode="numeric" />
+              </label>
+              <label class="compact-inline canvas-extend-control">
+                <span>Top</span>
+                <input id="canvas-extend-top" type="number" min="0" max="4096" step="1" value="0" inputmode="numeric" />
+              </label>
+              <label class="compact-inline canvas-extend-control">
+                <span>Right</span>
+                <input id="canvas-extend-right" type="number" min="0" max="4096" step="1" value="0" inputmode="numeric" />
+              </label>
+              <label class="compact-inline canvas-extend-control">
+                <span>Bottom</span>
+                <input id="canvas-extend-bottom" type="number" min="0" max="4096" step="1" value="0" inputmode="numeric" />
+              </label>
+              <label class="compact-inline canvas-extend-control">
+                <span>Left</span>
+                <input id="canvas-extend-left" type="number" min="0" max="4096" step="1" value="0" inputmode="numeric" />
+              </label>
+            </div>
+            <button class="button button-secondary button-compact" id="canvas-extend" type="button" disabled>Extend Canvas</button>
+            </div>
+          </section>
+
+          <section class="canvas-toolbar-group">
+            <p class="canvas-toolbar-title">History</p>
+            <div class="canvas-toolbar-grid">
+              <button class="button button-secondary button-compact" id="canvas-return-last-version" type="button" disabled>Return To Last Version</button>
+              <button class="button button-caution button-compact" id="canvas-back-to-original" type="button" disabled>Back To Original</button>
+              <button class="button button-caution button-compact" id="canvas-clear-mask" type="button">Clear Mask</button>
+              <button class="button button-danger button-compact" id="canvas-clear-workspace" type="button">Clear Canvas</button>
+            </div>
+          </section>
+
+          <section class="canvas-toolbar-group">
+            <p class="canvas-toolbar-title">Brush</p>
+            <div class="canvas-toolset">
+              <label class="compact-inline">
+                <span>Tool</span>
+                <select id="canvas-tool">
+                  <option value="navigate" selected>Navigate</option>
+                  <option value="paint">Paint</option>
+                  <option value="erase">Erase</option>
+                </select>
+              </label>
+              <label class="compact-inline">
+                <span>Brush</span>
+                <input id="canvas-brush-size" type="range" min="8" max="100" step="1" value="28" />
+                <strong id="canvas-brush-size-value">28</strong>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <p
+          id="canvas-status"
+          class="notice<%= reservationLocked || generationLocked ? ' warning' : reserved || released ? ' success' : '' %>"
+          <%= reservationLocked || generationLocked || reserved || released ? '' : 'hidden' %>
+        ><% if (generationLocked) { %><%= generationBlockMessage || "Admin-only mode active." %><% } else if (reservationLocked) { %>Locked by <%= reservation?.ownerUsername || "another user" %>.<% } else if (reserved) { %>Reservation enabled.<% } else if (released) { %>Reservation released.<% } %></p>
+      </aside>
+    </div>
+  </section>
+</main>
+<script>
+  (() => {
+    const prefillSource = <%- JSON.stringify(prefillSource || null) %>;
+    const reservationLocked = <%- JSON.stringify(Boolean(blockedByOtherUser)) %>;
+    const generationLocked = <%- JSON.stringify(Boolean(generationBlockedForCurrentUser)) %>;
+    const canvasDefaults = {
+      model: <%- JSON.stringify(defaultModel || "") %>,
+      stylePresetId: "",
+      loraId: "",
+      useNsfw: <%- JSON.stringify(Boolean(defaultUseNsfw)) %>,
+      loraTriggerSelection: [],
+    };
+    const imageInput = document.getElementById("canvas-image-input");
+    const sendToI2IButton = document.getElementById("canvas-send-to-i2i");
+    const saveToJobButton = document.getElementById("canvas-save-to-job");
+    const downloadButton = document.getElementById("canvas-download");
+    const extendButton = document.getElementById("canvas-extend");
+    const changeAspectButton = document.getElementById("canvas-change-aspect");
+    const targetAspectSelect = document.getElementById("canvas-target-aspect");
+    const canvasToolsToggle = document.getElementById("canvas-tools-toggle");
+    const canvasToolsSection = document.getElementById("canvas-tools-section");
+    const extendAllInput = document.getElementById("canvas-extend-all");
+    const extendTopInput = document.getElementById("canvas-extend-top");
+    const extendRightInput = document.getElementById("canvas-extend-right");
+    const extendBottomInput = document.getElementById("canvas-extend-bottom");
+    const extendLeftInput = document.getElementById("canvas-extend-left");
+    const clearWorkspaceButton = document.getElementById("canvas-clear-workspace");
+    const returnLastVersionButton = document.getElementById("canvas-return-last-version");
+    const backToOriginalButton = document.getElementById("canvas-back-to-original");
+    const clearMaskButton = document.getElementById("canvas-clear-mask");
+    const statusNode = document.getElementById("canvas-status");
+    const emptyState = document.getElementById("canvas-empty-state");
+    const stageViewport = document.getElementById("canvas-stage-viewport");
+    const stage = document.getElementById("canvas-stage");
+    const stageWrap = document.querySelector(".canvas-stage-wrap");
+    const baseImage = document.getElementById("canvas-base-image");
+    const maskCanvas = document.getElementById("canvas-mask-layer");
+    const brushSizeInput = document.getElementById("canvas-brush-size");
+    const brushSizeValue = document.getElementById("canvas-brush-size-value");
+    const toolSelect = document.getElementById("canvas-tool");
+    const promptInput = document.getElementById("canvas-prompt");
+
+    if (!imageInput || !maskCanvas || !baseImage || !promptInput || !stageViewport) {
+      return;
+    }
+
+    baseImage.setAttribute("draggable", "false");
+    baseImage.addEventListener("dragstart", (event) => {
+      event.preventDefault();
+    });
+
+    const state = {
+      drawing: false,
+      sourceFile: null,
+      sourceBlob: null,
+      sourceUrl: "",
+      workspaceSessionId: "",
+      workspaceInitializing: false,
+      historyDepth: 0,
+      linkedJobId: "",
+      linkedJobPath: "",
+      applying: false,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+      panning: false,
+      panStartX: 0,
+      panStartY: 0,
+      panOriginX: 0,
+      panOriginY: 0,
+    };
+
+    const context = maskCanvas.getContext("2d");
+    const maskStateCanvas = document.createElement("canvas");
+    const maskStateContext = maskStateCanvas.getContext("2d");
+    const maskDisplayCanvas = document.createElement("canvas");
+    const maskDisplayContext = maskDisplayCanvas.getContext("2d");
+    const MASK_OVERLAY_COLOR = "#2de2ff";
+    const MASK_OUTLINE_COLOR = "#081018";
+    const MASK_OVERLAY_ALPHA = 0.34;
+    const MASK_OUTLINE_ALPHA = 0.72;
+    const MASK_OUTLINE_OFFSETS = [
+      [-2, 0],
+      [2, 0],
+      [0, -2],
+      [0, 2],
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ];
+
+    const normalizeExtendValue = (value) => Math.max(0, Math.floor(Number(value || 0) || 0));
+
+    const parseAspectRatioValue = (value) => {
+      const normalized = String(value || "").trim();
+      if (!normalized || !normalized.includes(":")) {
+        return null;
+      }
+      const [widthText, heightText] = normalized.split(":", 2);
+      const width = Number(widthText);
+      const height = Number(heightText);
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        return null;
+      }
+      return width / height;
+    };
+
+    const detectNearestAspectRatio = (width, height) => {
+      if (!targetAspectSelect || !width || !height) {
+        return "";
+      }
+      const sourceRatio = Number(width) / Number(height);
+      let bestValue = "";
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const option of Array.from(targetAspectSelect.options || [])) {
+        const value = String(option.value || "").trim();
+        const ratio = parseAspectRatioValue(value);
+        if (!ratio) {
+          continue;
+        }
+        const distance = Math.abs(sourceRatio - ratio);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestValue = value;
+        }
+      }
+      return bestValue;
+    };
+
+    const applyAutoDetectedAspectRatio = (width, height) => {
+      const detectedValue = detectNearestAspectRatio(width, height);
+      if (!detectedValue || !targetAspectSelect) {
+        return;
+      }
+      targetAspectSelect.value = detectedValue;
+      targetAspectSelect.dataset.autoDetected = detectedValue;
+      targetAspectSelect.title = `Auto-detected from source image: ${detectedValue}`;
+    };
+
+    const clearPrefillQueryFromUrl = () => {
+      try {
+        const url = new URL(window.location.href);
+        [
+          "sourceJobId",
+          "sourcePath",
+          "sourceFusionSessionId",
+          "sourceFusionFile",
+          "sourceCanvasSessionId",
+          "sourceCanvasFile",
+        ].forEach((key) => url.searchParams.delete(key));
+        const nextPath = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState({}, document.title, nextPath);
+      } catch {
+        // ignore URL cleanup failures
+      }
+    };
+
+    const setStatus = (message = "", tone = "") => {
+      if (!message) {
+        statusNode.hidden = true;
+        statusNode.textContent = "";
+        statusNode.className = "notice";
+        return;
+      }
+      statusNode.hidden = false;
+      statusNode.textContent = message;
+      statusNode.className = tone ? `notice ${tone}` : "notice";
+    };
+
+    const hasMaskPixels = () => {
+      const imageData = maskStateContext.getImageData(0, 0, maskStateCanvas.width, maskStateCanvas.height).data;
+      for (let index = 3; index < imageData.length; index += 4) {
+        if (imageData[index] > 16) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const redrawMaskDisplay = () => {
+      context.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+      if (!maskCanvas.width || !maskCanvas.height) {
+        return;
+      }
+      maskDisplayContext.clearRect(0, 0, maskDisplayCanvas.width, maskDisplayCanvas.height);
+
+      maskDisplayContext.save();
+      maskDisplayContext.globalAlpha = MASK_OUTLINE_ALPHA;
+      for (const [offsetX, offsetY] of MASK_OUTLINE_OFFSETS) {
+        maskDisplayContext.drawImage(maskStateCanvas, offsetX, offsetY);
+      }
+      maskDisplayContext.globalCompositeOperation = "source-in";
+      maskDisplayContext.fillStyle = MASK_OUTLINE_COLOR;
+      maskDisplayContext.fillRect(0, 0, maskDisplayCanvas.width, maskDisplayCanvas.height);
+      maskDisplayContext.restore();
+
+      maskDisplayContext.save();
+      maskDisplayContext.globalAlpha = MASK_OVERLAY_ALPHA;
+      maskDisplayContext.drawImage(maskStateCanvas, 0, 0);
+      maskDisplayContext.globalCompositeOperation = "source-in";
+      maskDisplayContext.fillStyle = MASK_OVERLAY_COLOR;
+      maskDisplayContext.fillRect(0, 0, maskDisplayCanvas.width, maskDisplayCanvas.height);
+      maskDisplayContext.restore();
+
+      context.drawImage(maskDisplayCanvas, 0, 0);
+    };
+
+    const updateBrushLabel = () => {
+      brushSizeValue.textContent = String(brushSizeInput.value || "28");
+    };
+
+    const computeViewportSize = () => {
+      const width = stageViewport?.clientWidth || stageWrap?.clientWidth || 0;
+      const height = stageViewport?.clientHeight || stageWrap?.clientHeight || 0;
+      return {
+        width: Math.max(width, 320),
+        height: Math.max(height, 240),
+      };
+    };
+
+    const computeFitScale = (width, height) => {
+      const viewport = computeViewportSize();
+      const viewportWidth = Math.max(viewport.width - 24, 320);
+      const viewportHeight = Math.max(viewport.height - 24, 240);
+      if (!width || !height) {
+        return 1;
+      }
+      return Math.min(viewportWidth / width, viewportHeight / height, 1);
+    };
+
+    const applyViewportCursor = () => {
+      if (toolSelect.value === "navigate") {
+        stageWrap.style.cursor = state.panning ? "grabbing" : "grab";
+        maskCanvas.style.pointerEvents = "none";
+        return;
+      }
+      stageWrap.style.cursor = "default";
+      maskCanvas.style.pointerEvents = "auto";
+    };
+
+    const syncStageVisibility = (hasCanvas) => {
+      stageViewport.hidden = !hasCanvas;
+      emptyState.hidden = hasCanvas;
+      stageViewport.style.display = hasCanvas ? "block" : "none";
+      emptyState.style.display = hasCanvas ? "none" : "grid";
+      stageWrap.classList.toggle("has-canvas", hasCanvas);
+    };
+
+    const applyStageTransform = () => {
+      stage.style.transform = `translate(${Math.round(state.offsetX)}px, ${Math.round(state.offsetY)}px) scale(${state.zoom})`;
+    };
+
+    const centerStage = (width, height) => {
+      const viewport = computeViewportSize();
+      state.zoom = computeFitScale(width, height);
+      state.offsetX = Math.round((viewport.width - width * state.zoom) / 2);
+      state.offsetY = Math.round((viewport.height - height * state.zoom) / 2);
+      applyStageTransform();
+    };
+
+    const syncExtendAllToSides = () => {
+      const allValue = normalizeExtendValue(extendAllInput?.value);
+      if (extendTopInput) extendTopInput.value = String(allValue);
+      if (extendRightInput) extendRightInput.value = String(allValue);
+      if (extendBottomInput) extendBottomInput.value = String(allValue);
+      if (extendLeftInput) extendLeftInput.value = String(allValue);
+    };
+
+    const clearExtendAllWhenUsingSides = () => {
+      const topValue = normalizeExtendValue(extendTopInput?.value);
+      const rightValue = normalizeExtendValue(extendRightInput?.value);
+      const bottomValue = normalizeExtendValue(extendBottomInput?.value);
+      const leftValue = normalizeExtendValue(extendLeftInput?.value);
+      if (topValue || rightValue || bottomValue || leftValue) {
+        if (extendAllInput) {
+          extendAllInput.value = "0";
+        }
+      }
+    };
+
+    const syncCanvasToolsCollapse = (expanded) => {
+      if (!canvasToolsSection || !canvasToolsToggle) {
+        return;
+      }
+      canvasToolsSection.classList.toggle("is-open", expanded);
+      canvasToolsToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    };
+
+    const syncHistoryButtons = () => {
+      if (!returnLastVersionButton) {
+        return;
+      }
+      returnLastVersionButton.disabled =
+        reservationLocked ||
+        state.workspaceInitializing ||
+        !state.workspaceSessionId ||
+        state.historyDepth <= 0;
+      if (backToOriginalButton) {
+        backToOriginalButton.disabled =
+          reservationLocked ||
+          state.workspaceInitializing ||
+          !state.workspaceSessionId;
+      }
+    };
+
+    const syncWorkspaceButtons = () => {
+      const hasSource = Boolean(state.sourceFile && state.sourceBlob);
+      if (sendToI2IButton) {
+        sendToI2IButton.disabled = !hasSource || state.workspaceInitializing;
+      }
+      if (saveToJobButton) {
+        saveToJobButton.disabled =
+          !hasSource ||
+          state.workspaceInitializing ||
+          !state.workspaceSessionId ||
+          !state.linkedJobId ||
+          !state.linkedJobPath;
+      }
+      if (downloadButton) {
+        downloadButton.disabled = !hasSource;
+      }
+      if (changeAspectButton) {
+        changeAspectButton.disabled =
+          reservationLocked ||
+          generationLocked ||
+          state.workspaceInitializing ||
+          !hasSource ||
+          !state.workspaceSessionId;
+      }
+      if (extendButton) {
+        extendButton.disabled =
+          reservationLocked ||
+          generationLocked ||
+          state.workspaceInitializing ||
+          !hasSource ||
+          !state.workspaceSessionId;
+      }
+    };
+
+    const clearMask = () => {
+      maskStateContext.clearRect(0, 0, maskStateCanvas.width, maskStateCanvas.height);
+      redrawMaskDisplay();
+    };
+
+    const exportMaskBlob = async () => {
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = maskCanvas.width;
+      exportCanvas.height = maskCanvas.height;
+      const exportContext = exportCanvas.getContext("2d");
+      if (!exportContext) {
+        return null;
+      }
+      const sourceImageData = maskStateContext.getImageData(0, 0, maskStateCanvas.width, maskStateCanvas.height);
+      const targetImageData = exportContext.createImageData(maskCanvas.width, maskCanvas.height);
+      const source = sourceImageData.data;
+      const target = targetImageData.data;
+      for (let index = 0; index < source.length; index += 4) {
+        const alpha = source[index + 3];
+        if (alpha > 16) {
+          target[index] = 255;
+          target[index + 1] = 255;
+          target[index + 2] = 255;
+          target[index + 3] = 255;
+        }
+      }
+      exportContext.putImageData(targetImageData, 0, 0);
+      return new Promise((resolve) => exportCanvas.toBlob(resolve, "image/png"));
+    };
+
+    const clearWorkspace = () => {
+      clearMask();
+      if (state.sourceUrl) {
+        URL.revokeObjectURL(state.sourceUrl);
+      }
+      state.sourceFile = null;
+      state.sourceBlob = null;
+      state.sourceUrl = "";
+      state.workspaceSessionId = "";
+      state.workspaceInitializing = false;
+      state.historyDepth = 0;
+      state.linkedJobId = "";
+      state.linkedJobPath = "";
+      if (imageInput) {
+        imageInput.value = "";
+      }
+      baseImage.removeAttribute("src");
+      baseImage.alt = "Canvas source";
+      stage.style.width = "";
+      stage.style.height = "";
+      stage.style.transform = "";
+      syncStageVisibility(false);
+      context.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+      maskCanvas.width = 0;
+      maskCanvas.height = 0;
+      maskStateCanvas.width = 0;
+      maskStateCanvas.height = 0;
+      maskDisplayCanvas.width = 0;
+      maskDisplayCanvas.height = 0;
+      syncHistoryButtons();
+      syncWorkspaceButtons();
+      setStatus("", "");
+      applyViewportCursor();
+    };
+
+    const renderSourceImage = (url, fileName = "") => {
+      state.sourceUrl = url || "";
+      baseImage.onload = () => {
+        const width = baseImage.naturalWidth || 0;
+        const height = baseImage.naturalHeight || 0;
+        if (!width || !height) {
+          return;
+        }
+        applyAutoDetectedAspectRatio(width, height);
+        maskCanvas.width = width;
+        maskCanvas.height = height;
+        maskStateCanvas.width = width;
+        maskStateCanvas.height = height;
+        maskDisplayCanvas.width = width;
+        maskDisplayCanvas.height = height;
+        stage.style.width = `${width}px`;
+        stage.style.height = `${height}px`;
+        clearMask();
+        syncStageVisibility(true);
+        if (fileName) {
+          baseImage.alt = fileName;
+        }
+        requestAnimationFrame(() => {
+          centerStage(width, height);
+          syncWorkspaceButtons();
+          applyViewportCursor();
+        });
+      };
+      baseImage.src = url || "";
+    };
+
+    const renderSessionSource = async (session, fileName = "canvas-source.png") => {
+      let blob = null;
+      const inlineSource = session?.inlineSource || null;
+      if (inlineSource?.base64) {
+        const binary = atob(String(inlineSource.base64));
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index += 1) {
+          bytes[index] = binary.charCodeAt(index);
+        }
+        blob = new Blob([bytes], {
+          type: inlineSource.mimeType || "image/png",
+        });
+      } else {
+        const response = await fetch(session.sourceUrl, { credentials: "same-origin" });
+        if (!response.ok) {
+          throw new Error("Failed to load the canvas workspace image.");
+        }
+        blob = await response.blob();
+      }
+      await loadSourceBlob(blob, fileName, { skipWorkspaceInit: true });
+      state.workspaceSessionId = String(session.id || "").trim();
+      state.historyDepth = Number(session.historyDepth) || 0;
+      state.linkedJobId = String(session.sourceJobId || "").trim();
+      state.linkedJobPath = String(session.sourceJobPath || "").trim();
+      syncHistoryButtons();
+      syncWorkspaceButtons();
+    };
+
+    const initWorkspaceFromBlob = async (blob, fileName = "canvas-source.png", sourceLink = null) => {
+      const formData = new FormData();
+      formData.append("image", new File([blob], fileName, { type: blob.type || "image/png" }));
+      if (sourceLink?.sourceJobId && sourceLink?.sourcePath) {
+        formData.append("sourceJobId", String(sourceLink.sourceJobId));
+        formData.append("sourceJobPath", String(sourceLink.sourcePath));
+      }
+      const response = await fetch("/canvas/workspace/init", {
+        method: "POST",
+        body: formData,
+        credentials: "same-origin",
+        headers: {
+          "X-Requested-With": "fetch",
+        },
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.ok || !payload?.session) {
+        throw new Error(payload?.error || "Failed to initialize the canvas workspace.");
+      }
+      state.workspaceSessionId = String(payload.session.id || "").trim();
+      state.historyDepth = Number(payload.session.historyDepth) || 0;
+      syncHistoryButtons();
+      return payload.session;
+    };
+
+    const loadSourceBlob = async (blob, fileName = "canvas-source.png", options = {}) => {
+      const skipWorkspaceInit = options.skipWorkspaceInit === true;
+      const sourceLink = options.sourceLink || null;
+      state.sourceBlob = blob;
+      state.sourceFile = new File([blob], fileName, { type: blob.type || "image/png" });
+      state.workspaceSessionId = "";
+      state.workspaceInitializing = !skipWorkspaceInit;
+      state.historyDepth = 0;
+      state.linkedJobId = "";
+      state.linkedJobPath = "";
+      if (state.sourceUrl) {
+        URL.revokeObjectURL(state.sourceUrl);
+      }
+      const nextUrl = URL.createObjectURL(blob);
+      syncStageVisibility(true);
+      renderSourceImage(nextUrl, fileName);
+      if (!skipWorkspaceInit) {
+        try {
+          await initWorkspaceFromBlob(blob, fileName, sourceLink);
+        } finally {
+          state.workspaceInitializing = false;
+          syncHistoryButtons();
+          syncWorkspaceButtons();
+        }
+      }
+    };
+
+    const captureCurrentCanvasFile = async () => {
+      if (!state.sourceUrl || !baseImage.src) {
+        return null;
+      }
+      const response = await fetch(baseImage.currentSrc || baseImage.src);
+      if (!response.ok) {
+        throw new Error("Failed to capture the current canvas image.");
+      }
+      const blob = await response.blob();
+      const fileName = String(state.sourceFile?.name || "canvas-source.png").trim() || "canvas-source.png";
+      return new File([blob], fileName, { type: blob.type || "image/png" });
+    };
+
+    const getCanvasPoint = (event) => {
+      const rect = maskCanvas.getBoundingClientRect();
+      const scaleX = maskCanvas.width / rect.width;
+      const scaleY = maskCanvas.height / rect.height;
+      return {
+        x: (event.clientX - rect.left) * scaleX,
+        y: (event.clientY - rect.top) * scaleY,
+      };
+    };
+
+    const drawAt = (point, dragging = false) => {
+      const brush = Number(brushSizeInput.value || 28);
+      const erase = toolSelect.value === "erase";
+      maskStateContext.save();
+      maskStateContext.lineCap = "round";
+      maskStateContext.lineJoin = "round";
+      maskStateContext.lineWidth = brush;
+      maskStateContext.globalCompositeOperation = erase ? "destination-out" : "source-over";
+      maskStateContext.strokeStyle = "rgba(255,255,255,1)";
+      maskStateContext.fillStyle = "rgba(255,255,255,1)";
+      if (!dragging) {
+        maskStateContext.beginPath();
+        maskStateContext.arc(point.x, point.y, brush / 2, 0, Math.PI * 2);
+        maskStateContext.fill();
+      } else {
+        maskStateContext.lineTo(point.x, point.y);
+        maskStateContext.stroke();
+        maskStateContext.beginPath();
+        maskStateContext.moveTo(point.x, point.y);
+      }
+      maskStateContext.restore();
+      redrawMaskDisplay();
+    };
+
+    maskCanvas.addEventListener("pointerdown", (event) => {
+      if (!state.sourceFile || reservationLocked || toolSelect.value === "navigate") {
+        return;
+      }
+      state.drawing = true;
+      const point = getCanvasPoint(event);
+      maskStateContext.beginPath();
+      maskStateContext.moveTo(point.x, point.y);
+      drawAt(point, false);
+      maskCanvas.setPointerCapture(event.pointerId);
+    });
+
+    maskCanvas.addEventListener("pointermove", (event) => {
+      if (!state.drawing) {
+        return;
+      }
+      drawAt(getCanvasPoint(event), true);
+    });
+
+    const stopDrawing = () => {
+      state.drawing = false;
+      maskStateContext.beginPath();
+    };
+
+    maskCanvas.addEventListener("pointerup", stopDrawing);
+    maskCanvas.addEventListener("pointerleave", stopDrawing);
+    maskCanvas.addEventListener("pointercancel", stopDrawing);
+
+    stageWrap.addEventListener("pointerdown", (event) => {
+      if (!state.sourceFile || toolSelect.value !== "navigate") {
+        return;
+      }
+      state.panning = true;
+      state.panStartX = event.clientX;
+      state.panStartY = event.clientY;
+      state.panOriginX = state.offsetX;
+      state.panOriginY = state.offsetY;
+      stageWrap.setPointerCapture?.(event.pointerId);
+      applyViewportCursor();
+    });
+
+    stageWrap.addEventListener("pointermove", (event) => {
+      if (!state.panning) {
+        return;
+      }
+      state.offsetX = state.panOriginX + (event.clientX - state.panStartX);
+      state.offsetY = state.panOriginY + (event.clientY - state.panStartY);
+      applyStageTransform();
+    });
+
+    const stopPanning = () => {
+      if (!state.panning) {
+        return;
+      }
+      state.panning = false;
+      applyViewportCursor();
+    };
+
+    stageWrap.addEventListener("pointerup", stopPanning);
+    stageWrap.addEventListener("pointerleave", stopPanning);
+    stageWrap.addEventListener("pointercancel", stopPanning);
+
+    stageWrap.addEventListener(
+      "wheel",
+      (event) => {
+        if (!state.sourceFile) {
+          return;
+        }
+        event.preventDefault();
+        const rect = stageWrap.getBoundingClientRect();
+        const cursorX = event.clientX - rect.left;
+        const cursorY = event.clientY - rect.top;
+        const worldX = (cursorX - state.offsetX) / state.zoom;
+        const worldY = (cursorY - state.offsetY) / state.zoom;
+        const zoomFactor = event.deltaY < 0 ? 1.1 : 0.9;
+        state.zoom = Math.max(0.05, Math.min(8, state.zoom * zoomFactor));
+        state.offsetX = cursorX - worldX * state.zoom;
+        state.offsetY = cursorY - worldY * state.zoom;
+        applyStageTransform();
+      },
+      { passive: false }
+    );
+
+    imageInput.addEventListener("change", async () => {
+      const file = imageInput.files && imageInput.files[0];
+      if (!file) {
+        return;
+      }
+      setStatus("", "");
+      state.historyDepth = 0;
+      syncHistoryButtons();
+      try {
+        setStatus("Preparing canvas workspace...", "");
+        await loadSourceBlob(file, file.name);
+        clearPrefillQueryFromUrl();
+        setStatus("Loaded image into canvas.", "success");
+      } catch (error) {
+        clearWorkspace();
+        setStatus(String(error?.message || "Failed to prepare the canvas workspace."), "danger");
+      }
+    });
+
+    clearMaskButton.addEventListener("click", clearMask);
+    clearWorkspaceButton.addEventListener("click", clearWorkspace);
+    brushSizeInput.addEventListener("input", updateBrushLabel);
+    toolSelect.addEventListener("change", applyViewportCursor);
+    canvasToolsToggle?.addEventListener("click", () => {
+      syncCanvasToolsCollapse(!canvasToolsSection?.classList.contains("is-open"));
+    });
+    extendAllInput?.addEventListener("input", syncExtendAllToSides);
+    [extendTopInput, extendRightInput, extendBottomInput, extendLeftInput].forEach((input) => {
+      input?.addEventListener("input", clearExtendAllWhenUsingSides);
+    });
+    updateBrushLabel();
+    applyViewportCursor();
+
+    returnLastVersionButton.addEventListener("click", async () => {
+      if (!state.workspaceSessionId || state.historyDepth <= 0) {
+        return;
+      }
+      returnLastVersionButton.disabled = true;
+      try {
+        const response = await fetch(`/canvas/workspace/${encodeURIComponent(state.workspaceSessionId)}/undo`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.session) {
+          throw new Error(payload?.error || "Failed to restore the previous canvas version.");
+        }
+        await renderSessionSource(payload.session, "canvas-previous-version.png");
+        clearMask();
+        setStatus("Returned to the previous canvas version.", "success");
+      } catch (error) {
+        setStatus(String(error?.message || "Failed to restore the previous canvas version."), "danger");
+      } finally {
+        syncHistoryButtons();
+      }
+    });
+
+    backToOriginalButton?.addEventListener("click", async () => {
+      if (!state.workspaceSessionId) {
+        return;
+      }
+      backToOriginalButton.disabled = true;
+      try {
+        const response = await fetch(`/canvas/workspace/${encodeURIComponent(state.workspaceSessionId)}/original`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.session) {
+          throw new Error(payload?.error || "Failed to restore the original canvas image.");
+        }
+        await renderSessionSource(payload.session, payload.session.sourceImageName || "canvas-original.png");
+        clearMask();
+        setStatus("Returned to the original canvas image.", "success");
+      } catch (error) {
+        setStatus(String(error?.message || "Failed to restore the original canvas image."), "danger");
+      } finally {
+        syncHistoryButtons();
+      }
+    });
+
+    const submitCanvasEdit = async () => {
+      if (reservationLocked || generationLocked) {
+        return;
+      }
+      if (state.applying) {
+        return;
+      }
+      if (state.workspaceInitializing) {
+        setStatus("Canvas workspace is still being prepared.", "warning");
+        return;
+      }
+      if (!state.workspaceSessionId) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+      if (!state.sourceFile) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+      if (!String(promptInput.value || "").trim()) {
+        setStatus("Enter a prompt first.", "danger");
+        return;
+      }
+
+      state.applying = true;
+      setStatus("Uploading canvas edit...", "");
+
+      try {
+        const currentCanvasFile = await captureCurrentCanvasFile();
+        if (!currentCanvasFile) {
+          throw new Error("Failed to capture the current canvas image.");
+        }
+        const formData = new FormData();
+        formData.append("sessionId", state.workspaceSessionId);
+        formData.append("image", currentCanvasFile);
+        if (hasMaskPixels()) {
+          const maskBlob = await exportMaskBlob();
+          if (!maskBlob) {
+            throw new Error("Failed to export the painted mask.");
+          }
+          formData.append("mask", new File([maskBlob], "canvas-mask.png", { type: "image/png" }));
+        }
+        formData.append("prompt", String(promptInput.value || "").trim());
+        formData.append("model", canvasDefaults.model);
+        formData.append("stylePresetId", canvasDefaults.stylePresetId);
+        formData.append("loraId", canvasDefaults.loraId);
+        canvasDefaults.loraTriggerSelection.forEach((trigger) => {
+          formData.append("loraTriggerSelection", trigger);
+        });
+        if (canvasDefaults.useNsfw) {
+          formData.append("useNsfw", "1");
+        }
+
+        const response = await fetch("/canvas/apply", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.session) {
+          throw new Error(payload?.error || "Canvas edit failed.");
+        }
+        await renderSessionSource(payload.session, "canvas-edit-result.png");
+        clearMask();
+        setStatus("Canvas edit applied to the canvas.", "success");
+      } catch (error) {
+        setStatus(String(error?.message || "Canvas edit failed."), "danger");
+      } finally {
+        state.applying = false;
+      }
+    };
+
+    promptInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      submitCanvasEdit();
+    });
+
+    changeAspectButton?.addEventListener("click", async () => {
+      if (reservationLocked || generationLocked) {
+        return;
+      }
+      if (state.workspaceInitializing) {
+        setStatus("Canvas workspace is still being prepared.", "warning");
+        return;
+      }
+      if (!state.workspaceSessionId || !state.sourceFile) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+      if (!targetAspectSelect?.value) {
+        setStatus("Select a target aspect ratio first.", "danger");
+        return;
+      }
+
+      changeAspectButton.disabled = true;
+      setStatus("Changing canvas aspect ratio...", "");
+
+      try {
+        const currentCanvasFile = await captureCurrentCanvasFile();
+        if (!currentCanvasFile) {
+          throw new Error("Failed to capture the current canvas image.");
+        }
+        const formData = new FormData();
+        formData.append("sessionId", state.workspaceSessionId);
+        formData.append("image", currentCanvasFile);
+        formData.append("targetAspectRatio", targetAspectSelect.value);
+        formData.append("model", canvasDefaults.model);
+        formData.append("stylePresetId", canvasDefaults.stylePresetId);
+        formData.append("loraId", canvasDefaults.loraId);
+        canvasDefaults.loraTriggerSelection.forEach((trigger) => {
+          formData.append("loraTriggerSelection", trigger);
+        });
+        if (canvasDefaults.useNsfw) {
+          formData.append("useNsfw", "1");
+        }
+
+        const response = await fetch("/canvas/change-aspect", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.session) {
+          throw new Error(payload?.error || "Aspect change failed.");
+        }
+        await renderSessionSource(payload.session, "canvas-aspect-change.png");
+        clearMask();
+        setStatus(`Canvas changed to ${targetAspectSelect.value}.`, "success");
+      } catch (error) {
+        setStatus(String(error?.message || "Aspect change failed."), "danger");
+      } finally {
+        syncWorkspaceButtons();
+      }
+    });
+
+    extendButton?.addEventListener("click", async () => {
+      if (reservationLocked || generationLocked) {
+        return;
+      }
+      if (state.workspaceInitializing) {
+        setStatus("Canvas workspace is still being prepared.", "warning");
+        return;
+      }
+      if (!state.workspaceSessionId || !state.sourceFile) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+
+      const extendAll = normalizeExtendValue(extendAllInput?.value);
+      const extendTop = normalizeExtendValue(extendTopInput?.value);
+      const extendRight = normalizeExtendValue(extendRightInput?.value);
+      const extendBottom = normalizeExtendValue(extendBottomInput?.value);
+      const extendLeft = normalizeExtendValue(extendLeftInput?.value);
+      if (!extendAll && !extendTop && !extendRight && !extendBottom && !extendLeft) {
+        setStatus("Enter at least one canvas extension value.", "danger");
+        return;
+      }
+
+      extendButton.disabled = true;
+      setStatus("Extending canvas...", "");
+
+      try {
+        const body = new URLSearchParams();
+        body.set("sessionId", state.workspaceSessionId);
+        body.set("extendAll", String(extendAll));
+        body.set("extendTop", String(extendTop));
+        body.set("extendRight", String(extendRight));
+        body.set("extendBottom", String(extendBottom));
+        body.set("extendLeft", String(extendLeft));
+
+        const response = await fetch("/canvas/extend", {
+          method: "POST",
+          body,
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.session) {
+          throw new Error(payload?.error || "Canvas extension failed.");
+        }
+        await renderSessionSource(payload.session, "canvas-extended.png");
+        clearMask();
+        setStatus("Canvas extended.", "success");
+      } catch (error) {
+        setStatus(String(error?.message || "Canvas extension failed."), "danger");
+      } finally {
+        syncWorkspaceButtons();
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      stageWrap.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        if (!state.sourceFile) {
+          stageWrap.classList.add("is-dragover");
+        }
+      });
+    });
+
+    ["dragleave", "dragend", "drop"].forEach((eventName) => {
+      stageWrap.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        stageWrap.classList.remove("is-dragover");
+      });
+    });
+
+    stageWrap.addEventListener("drop", async (event) => {
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (!files || files.length === 0) {
+        return;
+      }
+      const [file] = Array.from(files).filter((item) => String(item.type || "").startsWith("image/"));
+      if (!file) {
+        setStatus("Drop a valid image file.", "danger");
+        return;
+      }
+      setStatus("", "");
+      state.historyDepth = 0;
+      syncHistoryButtons();
+      try {
+        setStatus("Preparing canvas workspace...", "");
+        await loadSourceBlob(file, file.name);
+        clearPrefillQueryFromUrl();
+        setStatus("Loaded image into canvas.", "success");
+      } catch (error) {
+        clearWorkspace();
+        setStatus(String(error?.message || "Failed to prepare the canvas workspace."), "danger");
+      }
+    });
+
+    sendToI2IButton?.addEventListener("click", async () => {
+      if (!state.sourceFile) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+      if (state.workspaceInitializing) {
+        setStatus("Canvas workspace is still being prepared.", "warning");
+        return;
+      }
+      sendToI2IButton.disabled = true;
+      setStatus("Preparing I2I prefill...", "");
+      try {
+        const formData = new FormData();
+        formData.append("image", state.sourceFile);
+        const response = await fetch("/canvas/prefill-expand", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.redirectUrl) {
+          throw new Error(payload?.error || "Failed to send the canvas image to I2I.");
+        }
+        window.location.href = window.__sitePath ? window.__sitePath(payload.redirectUrl) : payload.redirectUrl;
+      } catch (error) {
+        setStatus(String(error?.message || "Failed to send the canvas image to I2I."), "danger");
+        syncWorkspaceButtons();
+      }
+    });
+
+    saveToJobButton?.addEventListener("click", async () => {
+      if (!state.workspaceSessionId || !state.linkedJobId || !state.linkedJobPath) {
+        setStatus("This canvas session is not linked to a job image.", "danger");
+        return;
+      }
+      saveToJobButton.disabled = true;
+      setStatus("Saving edited image back to job...", "");
+      try {
+        const response = await fetch(`/canvas/workspace/${encodeURIComponent(state.workspaceSessionId)}/save-to-job`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "fetch",
+          },
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.ok || !payload?.jobId) {
+          throw new Error(payload?.error || "Failed to save the edited image back to the job.");
+        }
+        const nextUrl = `/jobs/${encodeURIComponent(payload.jobId)}`;
+        window.location.href = window.__sitePath ? window.__sitePath(nextUrl) : nextUrl;
+      } catch (error) {
+        setStatus(String(error?.message || "Failed to save the edited image back to the job."), "danger");
+      } finally {
+        syncWorkspaceButtons();
+      }
+    });
+
+    downloadButton?.addEventListener("click", () => {
+      if (!state.sourceBlob) {
+        setStatus("Load an image first.", "danger");
+        return;
+      }
+      const downloadUrl = URL.createObjectURL(state.sourceBlob);
+      const anchor = document.createElement("a");
+      const baseName = String(state.sourceFile?.name || "canvas-export.png").replace(/\.[^.]+$/, "");
+      anchor.href = downloadUrl;
+      anchor.download = `${baseName || "canvas-export"}.png`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    });
+
+    if (prefillSource?.assetUrl) {
+      setStatus("Loading source image...", "");
+      fetch(prefillSource.assetUrl, { credentials: "same-origin" })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error("Failed to load the selected job image.");
+          }
+          return response.blob();
+        })
+        .then((blob) =>
+          loadSourceBlob(blob, prefillSource.fileName || "canvas-source.png", {
+            sourceLink: {
+              sourceJobId: prefillSource.sourceJobId,
+              sourcePath: prefillSource.sourcePath,
+            },
+          })
+        )
+        .then(() => setStatus("Loaded image into canvas.", "success"))
+        .then(() => clearPrefillQueryFromUrl())
+        .catch((error) => {
+          clearWorkspace();
+          setStatus(String(error?.message || "Failed to load the selected job image."), "danger");
+        });
+    }
+
+    window.addEventListener("resize", () => {
+      if (!baseImage.naturalWidth || !baseImage.naturalHeight || !state.sourceFile) {
+        return;
+      }
+      centerStage(baseImage.naturalWidth, baseImage.naturalHeight);
+    });
+    syncWorkspaceButtons();
+    syncHistoryButtons();
+  })();
+</script>
+<%- include("../partials/foot") %>

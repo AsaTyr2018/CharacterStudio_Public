@@ -1,0 +1,669 @@
+<%
+  const usesUploadCenterSource = Boolean(prefillSource?.uploadCenterAssetId);
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="panel-card compact-form-panel i2v-page-shell">
+    <div class="section-head i2v-page-head">
+      <div>
+        <h1>I2V</h1>
+        <p class="muted">Build a single image-to-video job and continue from the job page once the render is in queue.</p>
+      </div>
+    </div>
+
+    <form class="stack-form modern-form i2v-form-layout" id="i2v-form" method="post" action="<%= sitePath('/i2v') %>" enctype="multipart/form-data">
+      <% if (usesUploadCenterSource) { %>
+        <input type="hidden" name="uploadCenterAssetId" value="<%= prefillSource.uploadCenterAssetId %>" />
+      <% } %>
+      <section class="i2v-primary-grid">
+        <label class="i2v-source-field">
+          <span>Source Image</span>
+          <input
+            name="sourceImage"
+            id="i2v-source-input"
+            class="visually-hidden-input"
+            type="file"
+            accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+          />
+          <% if (!showLegacyUploader && usesUploadCenterSource) { %>
+            <div class="prefill-source-card i2v-prefill-card">
+              <div class="prefill-source-card-head">
+                <strong>Using File Center source</strong>
+                <span class="muted"><%= prefillSource.fileName %></span>
+              </div>
+              <a class="prefill-source-preview" href="<%= prefillSource.previewUrl %>" target="_blank" rel="noreferrer">
+                <img src="<%= prefillSource.thumbUrl || prefillSource.previewUrl %>" alt="<%= prefillSource.fileName %>" />
+              </a>
+              <div class="tool-entry-actions">
+                <a class="button button-small button-secondary" href="<%= sitePath('/file-center') %>">Change in File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath(`/i2v?uploadCenterAssetId=${encodeURIComponent(prefillSource.uploadCenterAssetId)}&legacyUploader=1`) %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else if (!showLegacyUploader && !usesUploadCenterSource) { %>
+            <div class="tool-entry-callout">
+              <strong>Select the source image in File Center.</strong>
+              <div class="tool-entry-actions">
+                <a class="button button-small" href="<%= sitePath('/file-center') %>">Open File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath('/i2v?legacyUploader=1') %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="upload-dropzone fusion-dropzone i2v-source-dropzone" id="i2v-source-dropzone" aria-label="Select a source image by click or drag and drop">
+              <strong><%= usesUploadCenterSource ? "Replace File Center source" : "Drop source image here" %></strong>
+              <span><%= usesUploadCenterSource ? "or click to choose a local fallback file" : "or click to open the file browser" %></span>
+              <small>The generated video starts from this image.</small>
+              <small id="i2v-source-file-name" class="muted"><%= usesUploadCenterSource ? `Selected: ${prefillSource.fileName}` : "No file selected" %></small>
+            </div>
+          <% } %>
+        </label>
+
+        <label class="i2v-prompt-field">
+          <span>Prompt</span>
+          <textarea
+            name="prompt"
+            id="i2v-prompt"
+            rows="7"
+            placeholder="Describe the motion, camera movement or scene change. Leave empty for natural automatic motion."
+          ><%= submittedPrompt || "" %></textarea>
+          <small class="muted">Prompt filled: directed motion. Prompt empty: automatic motion from the model.</small>
+        </label>
+        <div class="prompt-iterate-row">
+          <button class="button button-secondary" type="button" id="i2v-iterate-button">Iterate Prompt</button>
+          <small class="muted" id="i2v-iterate-status">Refine prompt with LLM before generation.</small>
+        </div>
+      </section>
+
+      <section class="i2v-config-grid">
+        <article class="option-group">
+          <div class="option-group-head">
+            <strong>Render Setup</strong>
+            <span class="muted">Core model and clip settings</span>
+          </div>
+          <div class="form-grid i2v-settings-grid">
+            <label>
+              <span>Model</span>
+              <select id="i2v-model-profile" name="modelProfileId">
+                <% (i2vModelProfiles || []).forEach((profile) => { %>
+                  <option
+                    value="<%= profile.id %>"
+                    data-supported-generation-profiles="<%= encodeURIComponent(JSON.stringify(profile.supportedGenerationProfiles || [])) %>"
+                    <%= profile.id === (defaultI2VModelProfileId || "") ? "selected" : "" %>
+                  ><%= profile.label %></option>
+                <% }) %>
+              </select>
+            </label>
+
+            <label>
+              <span>Target Aspect Ratio</span>
+              <select id="i2v-target-aspect" name="targetAspectRatio">
+                <% (aspectRatioChoices || []).forEach((item) => { %>
+                  <option value="<%= item %>" <%= item === (defaultAspectRatio || "auto") ? "selected" : "" %>><%= item === "auto" ? "Auto" : item %></option>
+                <% }) %>
+              </select>
+            </label>
+
+            <label>
+              <span>Clip Duration</span>
+              <select id="i2v-duration-preset" name="durationPreset">
+                <option value="short" <%= (defaultDurationPreset || "short") === "short" ? "selected" : "" %>>Short · 3s</option>
+                <option value="medium" <%= defaultDurationPreset === "medium" ? "selected" : "" %>>Medium · 6s</option>
+                <option value="long" <%= defaultDurationPreset === "long" ? "selected" : "" %>>Long · 10s</option>
+                <option value="xlong" <%= defaultDurationPreset === "xlong" ? "selected" : "" %>>Extended · 15s</option>
+                <option value="xxlong" <%= defaultDurationPreset === "xxlong" ? "selected" : "" %>>Max · 20s</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Frame Plan</span>
+              <select id="i2v-generation-profile" name="generationProfileId">
+                <% (i2vGenerationProfileOptions || []).forEach((profile) => { %>
+                  <option value="<%= profile.id %>" <%= (defaultGenerationProfileId || "standard") === profile.id ? "selected" : "" %>><%= profile.label %></option>
+                <% }) %>
+              </select>
+            </label>
+
+            <label>
+              <span>Audio</span>
+              <select id="i2v-audio-mode" name="audioMode">
+                <option value="none" <%= (defaultAudioMode || "none") === "none" ? "selected" : "" %>>Silent</option>
+                <option value="native_audio" <%= defaultAudioMode === "native_audio" ? "selected" : "" %>>Native Audio</option>
+              </select>
+            </label>
+
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="keepInputResolution"
+                value="1"
+                <%= defaultKeepInputResolution ? "checked" : "" %>
+              />
+              <span>Keep input Resolution</span>
+            </label>
+          </div>
+          <div class="i2v-inline-meta">
+            <p class="muted">Only installed local LTX I2V profiles are shown here.</p>
+            <p class="muted">`Auto` detects the nearest supported ratio from the source image. You can still override it manually.</p>
+            <p class="muted">`Keep input Resolution` bypasses the preset render raster and uses the uploaded image size snapped to model-safe alignment.</p>
+            <p class="muted">The first two frame plans are fixed total-frame presets. `Fast Gen` uses a simpler FPS-driven path.</p>
+            <p class="muted">`Native Audio` stays fully local and uses the model's own AV path.</p>
+          </div>
+        </article>
+
+        <article class="option-group i2v-runtime-card">
+          <div class="option-group-head">
+            <strong>Runtime Summary</strong>
+            <span class="muted">Live estimate from current settings</span>
+          </div>
+          <div class="i2v-summary-stack">
+            <p class="muted" id="i2v-frame-summary"></p>
+            <p class="muted" id="i2v-estimate">Estimated runtime: ~4m</p>
+            <p class="notice i2v-queue-note" id="i2v-status">
+              I2V is queue-based. Submitting creates a job and returns you to the job detail page.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="option-group">
+        <div class="option-group-head">
+          <strong>LoRAs</strong>
+          <span class="muted">Optional LTX LoRA stack</span>
+        </div>
+        <div id="i2v-lora-rows" class="i2v-lora-stack"></div>
+        <div class="i2v-lora-actions">
+          <button class="button button-secondary" type="button" id="i2v-add-lora-button">Add LoRA</button>
+          <small class="muted">Only LoRAs in category <code>ltx</code> are shown here.</small>
+        </div>
+      </section>
+
+      <div class="form-submit-row i2v-submit-row">
+        <button class="button button-large" type="submit" id="i2v-submit-button" disabled>Start I2V</button>
+      </div>
+    </form>
+  </section>
+</main>
+<script>
+  (() => {
+    const form = document.getElementById("i2v-form");
+    const promptField = document.getElementById("i2v-prompt");
+    const iterateButton = document.getElementById("i2v-iterate-button");
+    const iterateStatus = document.getElementById("i2v-iterate-status");
+    const audioModeField = document.getElementById("i2v-audio-mode");
+    const modelProfileField = document.getElementById("i2v-model-profile");
+    const generationProfileField = document.getElementById("i2v-generation-profile");
+    const targetAspectField = document.getElementById("i2v-target-aspect");
+    const loraRowsHost = document.getElementById("i2v-lora-rows");
+    const addLoraButton = document.getElementById("i2v-add-lora-button");
+    const submitButton = document.getElementById("i2v-submit-button");
+    const statusNode = document.getElementById("i2v-status");
+    const estimateNode = document.getElementById("i2v-estimate");
+    const frameSummaryNode = document.getElementById("i2v-frame-summary");
+    const hasPrefillSource = <%= usesUploadCenterSource ? "true" : "false" %>;
+    const prefillSourceFileName = <%- JSON.stringify(usesUploadCenterSource ? prefillSource.fileName : "") %>;
+    const reuseLoras = <%- JSON.stringify(Array.isArray(reuseLoras) ? reuseLoras : []) %>;
+    const availableLoras = <%- JSON.stringify((loras || []).map((lora) => ({
+      id: lora.id,
+      name: lora.name,
+      displayName: lora.displayName || lora.name,
+      isPublic: lora.isPublic === true,
+      triggers: Array.isArray(lora.triggers) ? lora.triggers : [],
+    }))) %>;
+    const MAX_LORAS = 5;
+
+    if (typeof window.mdsoAttachPromptIteration === "function") {
+      window.mdsoAttachPromptIteration({
+        promptField,
+        button: iterateButton,
+        statusNode: iterateStatus,
+        iterationProfile: "i2v_motion",
+      });
+    }
+
+    const parseJsonDataAttribute = (value, fallback) => {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(String(value || "")));
+        return Array.isArray(parsed) ? parsed : fallback;
+      } catch (_error) {
+        return fallback;
+      }
+    };
+
+    const syncGenerationProfileOptions = () => {
+      if (!modelProfileField || !generationProfileField) {
+        return;
+      }
+      const durationPreset = String(document.getElementById("i2v-duration-preset")?.value || "short");
+      const selectedOption = modelProfileField.options[modelProfileField.selectedIndex];
+      let supportedProfiles = parseJsonDataAttribute(
+        selectedOption?.dataset?.supportedGenerationProfiles,
+        ["standard", "high_fps", "fast_gen_8", "fast_gen_16"]
+      );
+      if (
+        String(selectedOption?.value || "").trim() === "ltx-custom-fp8" &&
+        (durationPreset === "xlong" || durationPreset === "xxlong")
+      ) {
+        supportedProfiles = supportedProfiles.filter((value) => value !== "high_fps");
+      }
+      const currentValue = String(generationProfileField.value || "standard");
+      let firstEnabledValue = "";
+      Array.from(generationProfileField.options).forEach((option) => {
+        const enabled = supportedProfiles.includes(option.value);
+        option.hidden = !enabled;
+        option.disabled = !enabled;
+        if (enabled && !firstEnabledValue) {
+          firstEnabledValue = option.value;
+        }
+      });
+      if (!supportedProfiles.includes(currentValue) && firstEnabledValue) {
+        generationProfileField.value = firstEnabledValue;
+      }
+    };
+
+    const formatMinutes = (seconds) => {
+      const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+      const minutes = Math.floor(safeSeconds / 60);
+      const restSeconds = safeSeconds % 60;
+      if (minutes <= 0) {
+        return `<1m`;
+      }
+      if (restSeconds === 0) {
+        return `~${minutes}m`;
+      }
+      return `~${minutes}m ${String(restSeconds).padStart(2, "0")}s`;
+    };
+
+    const parseAspectRatioValue = (value) => {
+      const [widthText, heightText] = String(value || "").trim().split(":");
+      const width = Number(widthText);
+      const height = Number(heightText);
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        return 0;
+      }
+      return width / height;
+    };
+
+    const detectNearestAspectRatio = (width, height) => {
+      if (!targetAspectField || !width || !height) {
+        return "";
+      }
+      const sourceRatio = Number(width) / Number(height);
+      let bestValue = "";
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const option of Array.from(targetAspectField.options || [])) {
+        const value = String(option.value || "").trim();
+        if (!value || value === "auto") {
+          continue;
+        }
+        const ratio = parseAspectRatioValue(value);
+        if (!ratio) {
+          continue;
+        }
+        const distance = Math.abs(sourceRatio - ratio);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestValue = value;
+        }
+      }
+      return bestValue;
+    };
+
+    const applyAutoDetectedAspectRatio = (width, height) => {
+      if (!targetAspectField) {
+        return;
+      }
+      const detectedValue = detectNearestAspectRatio(width, height);
+      if (!detectedValue) {
+        return;
+      }
+      targetAspectField.value = detectedValue;
+      targetAspectField.dataset.autoDetected = detectedValue;
+      targetAspectField.title = `Auto-detected from source image: ${detectedValue}`;
+    };
+
+    const detectAspectRatioFromFile = async (file) => {
+      if (!file || !targetAspectField) {
+        return;
+      }
+      try {
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const dimensions = await new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () =>
+              resolve({
+                width: image.naturalWidth || image.width,
+                height: image.naturalHeight || image.height,
+              });
+            image.onerror = () => reject(new Error("Image metadata could not be read."));
+            image.src = objectUrl;
+          });
+          applyAutoDetectedAspectRatio(dimensions.width, dimensions.height);
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch (_error) {
+        // Keep the current value when browser-side detection fails.
+      }
+    };
+
+    const resolveEstimateSeconds = () => {
+      const durationPreset = String(document.getElementById("i2v-duration-preset")?.value || "short");
+      const audioMode = String(audioModeField?.value || "none");
+      const generationProfileId = String(generationProfileField?.value || "standard");
+      let seconds = 4 * 60;
+      if (durationPreset === "xxlong") {
+        seconds = 21 * 60;
+      } else if (durationPreset === "xlong") {
+        seconds = 16 * 60;
+      } else if (durationPreset === "medium") {
+        seconds = 7 * 60;
+      } else if (durationPreset === "long") {
+        seconds = 11 * 60;
+      }
+      if (audioMode === "native_audio") {
+        seconds += 45;
+      }
+      if (generationProfileId === "high_fps" || generationProfileId === "fast_gen_16") {
+        seconds = Math.round(seconds * 1.85);
+      }
+      return seconds;
+    };
+
+    const resolveFramePlan = () => {
+      const durationPreset = String(document.getElementById("i2v-duration-preset")?.value || "short");
+      const generationProfileId = String(generationProfileField?.value || "standard");
+      const durationSecondsMap = { short: 3, medium: 6, long: 10, xlong: 15, xxlong: 20 };
+      const durationSeconds = durationSecondsMap[durationPreset] || 3;
+      const standardFrames = { short: 25, medium: 49, long: 81, xlong: 121, xxlong: 161 };
+      const highFrames = { short: 49, medium: 97, long: 161, xlong: 241, xxlong: 321 };
+
+      if (generationProfileId === "high_fps") {
+        return { fps: 16, frameCount: highFrames[durationPreset], durationSeconds };
+      }
+      if (generationProfileId === "fast_gen_16") {
+        return { fps: 16, frameCount: Math.max(9, Math.floor(durationSeconds * 16) + 1), durationSeconds };
+      }
+      if (generationProfileId === "fast_gen_8") {
+        return { fps: 8, frameCount: Math.max(9, Math.floor(durationSeconds * 8) + 1), durationSeconds };
+      }
+      return { fps: 8, frameCount: standardFrames[durationPreset], durationSeconds };
+    };
+
+    const syncAudioModeState = () => {
+      syncGenerationProfileOptions();
+      if (estimateNode) {
+        estimateNode.textContent = `Estimated runtime: ${formatMinutes(resolveEstimateSeconds())}`;
+      }
+      if (frameSummaryNode) {
+        const plan = resolveFramePlan();
+        const effectiveFps = (plan.frameCount / plan.durationSeconds).toFixed(2);
+        frameSummaryNode.textContent =
+          `Current output: ${plan.frameCount} total frames over ${plan.durationSeconds}s at ${plan.fps} workflow fps (effective clip pace ~${effectiveFps} frames/s).`;
+      }
+    };
+
+    const escapeHtml = (value) =>
+      String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;");
+
+    const buildLoraOptionsMarkup = (selectedId = "") => {
+      const items = ['<option value="">No LoRA</option>'];
+      for (const lora of availableLoras) {
+        const selected = String(lora.id || "") === String(selectedId || "") ? " selected" : "";
+        const label = `${lora.displayName || lora.name}${lora.isPublic ? " [public]" : " [private]"}`;
+        items.push(`<option value="${escapeHtml(lora.id)}"${selected}>${escapeHtml(label)}</option>`);
+      }
+      return items.join("");
+    };
+
+    const syncLoraTriggerValue = (row) => {
+      const hiddenInput = row.querySelector('input[name="loraTriggerSelections"]');
+      const checked = Array.from(
+        row.querySelectorAll('input[data-role="lora-trigger-checkbox"]:checked')
+      ).map((input) => String(input.value || "").trim());
+      if (hiddenInput) {
+        hiddenInput.value = checked.join(", ");
+      }
+    };
+
+    const syncLoraWeightInputs = (row, nextValue) => {
+      const slider = row.querySelector('input[data-role="lora-weight-slider"]');
+      const numberInput = row.querySelector('input[name="loraWeights"]');
+      const numericValue = Number(nextValue);
+      const safeValue = Number.isFinite(numericValue)
+        ? Math.max(0, Math.min(2, Math.round(numericValue * 100) / 100))
+        : 1;
+      if (slider) {
+        slider.value = String(safeValue);
+      }
+      if (numberInput) {
+        numberInput.value = String(safeValue);
+      }
+    };
+
+    const renderLoraTriggers = (row, selectedTriggers = []) => {
+      const select = row.querySelector('select[name="loraIds"]');
+      const triggerWrapper = row.querySelector('[data-role="lora-trigger-wrapper"]');
+      const triggerList = row.querySelector('[data-role="lora-trigger-list"]');
+      const hiddenInput = row.querySelector('input[name="loraTriggerSelections"]');
+      if (!select || !triggerWrapper || !triggerList || !hiddenInput) {
+        return;
+      }
+
+      const selectedLora = availableLoras.find((item) => String(item.id) === String(select.value || ""));
+      const triggers = Array.isArray(selectedLora?.triggers)
+        ? selectedLora.triggers.map((item) => String(item || "").trim()).filter(Boolean)
+        : [];
+
+      triggerList.innerHTML = "";
+      if (triggers.length === 0) {
+        hiddenInput.value = "";
+        triggerWrapper.hidden = true;
+        return;
+      }
+
+      if (triggers.length === 1) {
+        hiddenInput.value = triggers[0];
+        triggerWrapper.hidden = false;
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = `Auto trigger: ${triggers[0]}`;
+        triggerList.appendChild(note);
+        return;
+      }
+
+      for (const trigger of triggers) {
+        const label = document.createElement("label");
+        label.className = "trigger-check";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.role = "lora-trigger-checkbox";
+        input.value = trigger;
+        input.checked = selectedTriggers.includes(trigger);
+        input.addEventListener("change", () => syncLoraTriggerValue(row));
+        const text = document.createElement("span");
+        text.textContent = trigger;
+        label.appendChild(input);
+        label.appendChild(text);
+        triggerList.appendChild(label);
+      }
+      triggerWrapper.hidden = false;
+      syncLoraTriggerValue(row);
+    };
+
+    const addLoraRow = ({ id = "", weight = 1, selectedTriggers = [] } = {}) => {
+      if (!loraRowsHost) {
+        return;
+      }
+      const existingRows = loraRowsHost.querySelectorAll(".i2v-lora-row").length;
+      if (existingRows >= MAX_LORAS) {
+        if (addLoraButton) {
+          addLoraButton.disabled = true;
+        }
+        return;
+      }
+      const row = document.createElement("div");
+      row.className = "stack-form i2v-lora-row";
+      row.innerHTML = `
+        <div class="i2v-lora-row-head">
+          <label class="i2v-lora-picker">
+            <span>LoRA</span>
+            <select name="loraIds">${buildLoraOptionsMarkup(id)}</select>
+          </label>
+          <label class="i2v-lora-weight-field">
+            <span>Weight</span>
+            <div class="i2v-lora-weight-controls">
+              <input data-role="lora-weight-slider" type="range" min="0" max="2" step="0.05" value="${escapeHtml(weight)}" />
+              <input name="loraWeights" type="number" min="0" max="2" step="0.05" value="${escapeHtml(weight)}" />
+            </div>
+          </label>
+          <div class="i2v-lora-remove-wrap">
+            <button class="button button-secondary button-compact" type="button" data-role="remove-lora">Remove</button>
+          </div>
+        </div>
+        <div class="i2v-lora-trigger-wrap" data-role="lora-trigger-wrapper" hidden>
+          <span>Triggers</span>
+          <input name="loraTriggerSelections" type="hidden" value="" />
+          <div class="trigger-checklist" data-role="lora-trigger-list"></div>
+        </div>
+      `;
+
+      const select = row.querySelector('select[name="loraIds"]');
+      const slider = row.querySelector('input[data-role="lora-weight-slider"]');
+      const numberInput = row.querySelector('input[name="loraWeights"]');
+      const removeButton = row.querySelector('button[data-role="remove-lora"]');
+
+      select?.addEventListener("change", () => renderLoraTriggers(row));
+      slider?.addEventListener("input", () => syncLoraWeightInputs(row, slider.value));
+      numberInput?.addEventListener("input", () => syncLoraWeightInputs(row, numberInput.value));
+      removeButton?.addEventListener("click", () => {
+        row.remove();
+        if (!loraRowsHost.children.length) {
+          addLoraRow();
+        }
+        if (addLoraButton) {
+          addLoraButton.disabled = loraRowsHost.querySelectorAll(".i2v-lora-row").length >= MAX_LORAS;
+        }
+      });
+
+      loraRowsHost.appendChild(row);
+      syncLoraWeightInputs(row, weight);
+      renderLoraTriggers(row, Array.isArray(selectedTriggers) ? selectedTriggers : []);
+      if (addLoraButton) {
+        addLoraButton.disabled = loraRowsHost.querySelectorAll(".i2v-lora-row").length >= MAX_LORAS;
+      }
+    };
+
+    const bindDropzone = ({ inputId, dropzoneId, fileNameId }) => {
+      const input = document.getElementById(inputId);
+      const dropzone = document.getElementById(dropzoneId);
+      const fileNameNode = document.getElementById(fileNameId);
+      if (!input || !dropzone || !fileNameNode) {
+        return;
+      }
+
+      const updateFileName = () => {
+        const file = input.files && input.files[0];
+        fileNameNode.textContent = file
+          ? `Selected: ${file.name}`
+          : hasPrefillSource
+            ? `Selected: ${prefillSourceFileName}`
+            : "No file selected";
+        dropzone.classList.toggle("has-file", Boolean(file));
+        detectAspectRatioFromFile(file);
+        syncFormState();
+      };
+
+      const setSingleFile = (file) => {
+        if (!file) {
+          return;
+        }
+        try {
+          const transfer = new DataTransfer();
+          transfer.items.add(file);
+          input.files = transfer.files;
+          updateFileName();
+        } catch {
+          // Ignore browsers that block programmatic assignment.
+        }
+      };
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "dragend", "drop"].forEach((eventName) => {
+        dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (event) => {
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || files.length === 0) {
+          return;
+        }
+        setSingleFile(files[0]);
+      });
+
+      input.addEventListener("change", updateFileName);
+      updateFileName();
+    };
+
+    const syncFormState = () => {
+      const hasFile = Boolean(document.getElementById("i2v-source-input")?.files?.[0]);
+      if (submitButton) {
+        submitButton.disabled = !(hasFile || hasPrefillSource);
+      }
+    };
+
+    bindDropzone({
+      inputId: "i2v-source-input",
+      dropzoneId: "i2v-source-dropzone",
+      fileNameId: "i2v-source-file-name",
+    });
+
+    promptField?.addEventListener("input", syncFormState);
+    modelProfileField?.addEventListener("change", syncAudioModeState);
+    audioModeField?.addEventListener("change", syncAudioModeState);
+    generationProfileField?.addEventListener("change", syncAudioModeState);
+    addLoraButton?.addEventListener("click", () => addLoraRow());
+    document.getElementById("i2v-duration-preset")?.addEventListener("change", syncAudioModeState);
+    form?.addEventListener("submit", () => {
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = "Starting...";
+      }
+      if (statusNode) {
+        statusNode.textContent = "Generation started. The worker is rendering the clip now.";
+      }
+    });
+    if (Array.isArray(reuseLoras) && reuseLoras.length > 0) {
+      reuseLoras.slice(0, MAX_LORAS).forEach((item) => {
+        addLoraRow({
+          id: String(item?.id || "").trim(),
+          weight: Number.isFinite(Number(item?.weight)) ? Number(item.weight) : 1,
+          selectedTriggers: String(item?.trigger || "")
+            .split(",")
+            .map((value) => String(value || "").trim())
+            .filter(Boolean),
+        });
+      });
+    }
+    if (!loraRowsHost?.children.length) {
+      addLoraRow();
+    }
+    syncGenerationProfileOptions();
+    syncAudioModeState();
+    syncFormState();
+  })();
+</script>
+<%- include("../partials/foot") %>

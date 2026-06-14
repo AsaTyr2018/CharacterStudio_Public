@@ -1,0 +1,321 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const adminOnlyGenerationBlocked = Boolean(generationBlockedForCurrentUser);
+  const canvasReservationActiveForCurrentUser = Boolean(canvasReservationBlocked);
+  const submitBlocked = maintenanceModeActive || adminOnlyGenerationBlocked || canvasReservationActiveForCurrentUser;
+  const usesUploadCenterSource = Boolean(prefillSource?.uploadCenterAssetId);
+  const submitBlockTitle = maintenanceModeActive
+    ? "Maintenance Mode active"
+    : adminOnlyGenerationBlocked
+      ? (generationBlockMessage || "Admin-only mode active")
+      : "Canvas session reserved by another user";
+  const targetMode = String(defaultSettings?.targetMode || "2x");
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell qwen-quality-page-shell">
+  <section class="two-column align-start qwen-quality-layout">
+    <article class="form-panel compact-form-panel qwen-quality-panel">
+      <div class="qwen-quality-head">
+        <p class="eyebrow">Qwen Quality</p>
+        <h1>Production Quality Toolchain</h1>
+        <p class="muted">No free-edit prompting. Use strict technical tools for upscaling, denoising and artifact repair.</p>
+      </div>
+
+      <form action="/qwen-quality" method="post" enctype="multipart/form-data" class="stack-form modern-form" id="qwen-quality-form">
+        <% if (prefillSource?.uploadCenterAssetId) { %>
+          <input type="hidden" name="uploadCenterAssetId" value="<%= prefillSource.uploadCenterAssetId %>" />
+        <% } %>
+
+        <label>
+          <span>Source Image</span>
+          <input
+            id="quality-image-input"
+            class="visually-hidden-input"
+            type="file"
+            name="image"
+            accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.heic,.heif"
+            <%= showLegacyUploader && !prefillSource ? "required" : "" %>
+          />
+
+          <% if (!showLegacyUploader && usesUploadCenterSource) { %>
+            <div class="prefill-source-card qwen-quality-source-card">
+              <div class="prefill-source-card-head">
+                <strong>Using File Center source</strong>
+                <span class="muted"><%= prefillSource.fileName %></span>
+              </div>
+              <img class="prefill-source-inline-image" src="<%= prefillSource.thumbUrl || prefillSource.previewUrl %>" alt="<%= prefillSource.fileName %>" />
+              <div class="tool-entry-actions">
+                <a class="button button-small button-secondary" href="<%= sitePath('/file-center') %>">Change in File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath(`/qwen-quality?uploadCenterAssetId=${encodeURIComponent(prefillSource.uploadCenterAssetId)}&legacyUploader=1`) %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else if (!showLegacyUploader && !prefillSource) { %>
+            <div class="tool-entry-callout qwen-quality-source-card">
+              <strong>Select the source image in File Center.</strong>
+              <div class="tool-entry-actions">
+                <a class="button button-small" href="<%= sitePath('/file-center') %>">Open File Center</a>
+                <a class="button button-small button-secondary" href="<%= sitePath('/qwen-quality?legacyUploader=1') %>">Legacy uploader</a>
+              </div>
+            </div>
+          <% } else { %>
+            <div
+              class="upload-dropzone qwen-quality-dropzone"
+              id="quality-dropzone"
+              aria-label="Select a source image by click or drag and drop"
+            >
+              <strong>Drop image here</strong>
+              <span>or click to open the file browser</span>
+              <small>PNG, JPG, JPEG, WEBP, BMP</small>
+              <small id="quality-file-name" class="muted">No file selected</small>
+            </div>
+          <% } %>
+
+          <input type="hidden" name="sourceWidth" id="quality-source-width" value="" />
+          <input type="hidden" name="sourceHeight" id="quality-source-height" value="" />
+        </label>
+
+        <div class="form-grid form-grid-two">
+          <label>
+            <span>Tool Preset</span>
+            <select name="toolPreset">
+              <option value="full" <%= String(defaultSettings?.toolPreset) === 'full' ? 'selected' : '' %>>Full Pass (Denoise + Repair + Enhance)</option>
+              <option value="upscale" <%= String(defaultSettings?.toolPreset) === 'upscale' ? 'selected' : '' %>>Upscale Focus</option>
+              <option value="denoise" <%= String(defaultSettings?.toolPreset) === 'denoise' ? 'selected' : '' %>>Denoise Focus</option>
+              <option value="repair" <%= String(defaultSettings?.toolPreset) === 'repair' ? 'selected' : '' %>>Repair Focus</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Target Size</span>
+            <select name="targetMode" id="quality-target-mode">
+              <option value="source" <%= targetMode === 'source' ? 'selected' : '' %>>Keep Source Resolution</option>
+              <option value="2x" <%= targetMode === '2x' ? 'selected' : '' %>>2x Source Resolution</option>
+              <option value="4x" <%= targetMode === '4x' ? 'selected' : '' %>>4x Source Resolution</option>
+              <option value="custom" <%= targetMode === 'custom' ? 'selected' : '' %>>Custom Target</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-grid form-grid-two" id="quality-custom-size-row" <%= targetMode === 'custom' ? '' : 'hidden' %>>
+          <label>
+            <span>Target Width</span>
+            <input type="number" name="customWidth" id="quality-custom-width" min="64" max="8192" step="1" value="<%= defaultSettings?.customWidth || '' %>" />
+          </label>
+          <label>
+            <span>Target Height</span>
+            <input type="number" name="customHeight" id="quality-custom-height" min="64" max="8192" step="1" value="<%= defaultSettings?.customHeight || '' %>" />
+          </label>
+        </div>
+
+        <div class="form-grid form-grid-two">
+          <label>
+            <span>Fidelity Mode</span>
+            <select name="fidelityPreset">
+              <option value="strict" <%= String(defaultSettings?.fidelityPreset) === 'strict' ? 'selected' : '' %>>Strict Fidelity</option>
+              <option value="balanced" <%= String(defaultSettings?.fidelityPreset) === 'balanced' ? 'selected' : '' %>>Balanced</option>
+              <option value="aggressive" <%= String(defaultSettings?.fidelityPreset) === 'aggressive' ? 'selected' : '' %>>Aggressive Enhancement</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Artifact Level</span>
+            <select name="artifactPreset">
+              <option value="light" <%= String(defaultSettings?.artifactPreset) === 'light' ? 'selected' : '' %>>Light</option>
+              <option value="medium" <%= String(defaultSettings?.artifactPreset) === 'medium' ? 'selected' : '' %>>Medium</option>
+              <option value="heavy" <%= String(defaultSettings?.artifactPreset) === 'heavy' ? 'selected' : '' %>>Heavy</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-grid form-grid-two">
+          <label>
+            <span>Sharpness</span>
+            <select name="sharpnessPreset">
+              <option value="soft" <%= String(defaultSettings?.sharpnessPreset) === 'soft' ? 'selected' : '' %>>Soft</option>
+              <option value="standard" <%= String(defaultSettings?.sharpnessPreset) === 'standard' ? 'selected' : '' %>>Standard</option>
+              <option value="crisp" <%= String(defaultSettings?.sharpnessPreset) === 'crisp' ? 'selected' : '' %>>Crisp</option>
+            </select>
+          </label>
+
+          <label class="option-card qwen-quality-toggle">
+            <input type="checkbox" name="preserveAspectRatio" value="1" <%= defaultSettings?.preserveAspectRatio ? 'checked' : '' %> />
+            <span class="option-copy">
+              <strong>Preserve Aspect Ratio</strong>
+              <small>Maintain source ratio in target sizing.</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="form-submit-row">
+          <% if (submitBlocked) { %>
+            <span title="<%= submitBlockTitle %>">
+              <button class="button button-large" type="submit" disabled>Run Qwen Quality</button>
+            </span>
+          <% } else { %>
+            <button class="button button-large" type="submit">Run Qwen Quality</button>
+          <% } %>
+        </div>
+      </form>
+    </article>
+
+    <article class="panel-card qwen-quality-panel qwen-quality-result-panel">
+      <h2>Result</h2>
+      <% if (!resultSession) { %>
+        <p class="muted">No result yet. Start a quality run to generate a processed output.</p>
+      <% } else { %>
+        <div class="qwen-quality-result-meta">
+          <div><strong>Preset:</strong> <code><%= resultSession.toolPreset %></code></div>
+          <div><strong>Target:</strong> <code><%= resultSession.targetWidth %> x <%= resultSession.targetHeight %></code></div>
+          <div><strong>Result:</strong> <code><%= resultSession.resultWidth %> x <%= resultSession.resultHeight %></code></div>
+        </div>
+        <div class="qwen-quality-preview-frame">
+          <% if (resultSession.inlineResult?.base64) { %>
+            <img
+              src="data:<%= resultSession.inlineResult.mimeType || 'image/png' %>;base64,<%= resultSession.inlineResult.base64 %>"
+              alt="Qwen Quality result"
+            />
+          <% } else { %>
+            <img src="<%= sitePath(`/qwen-quality/assets/${encodeURIComponent(resultSession.id)}/result.png`) %>" alt="Qwen Quality result" />
+          <% } %>
+        </div>
+        <div class="button-row">
+          <a class="button button-secondary" href="<%= sitePath(`/qwen-quality/assets/${encodeURIComponent(resultSession.id)}/result.png`) %>" download="qwen-quality-result.png">Download PNG</a>
+          <a class="button button-secondary" href="<%= sitePath(`/qwen-quality?sessionId=${encodeURIComponent(resultSession.id)}`) %>">Open Session</a>
+        </div>
+      <% } %>
+    </article>
+  </section>
+</main>
+
+<script>
+  (() => {
+    const input = document.getElementById("quality-image-input");
+    const dropzone = document.getElementById("quality-dropzone");
+    const fileNameNode = document.getElementById("quality-file-name");
+    const widthInput = document.getElementById("quality-source-width");
+    const heightInput = document.getElementById("quality-source-height");
+    const targetMode = document.getElementById("quality-target-mode");
+    const customSizeRow = document.getElementById("quality-custom-size-row");
+    const customWidth = document.getElementById("quality-custom-width");
+    const customHeight = document.getElementById("quality-custom-height");
+
+    const syncTargetMode = () => {
+      if (!targetMode || !customSizeRow) {
+        return;
+      }
+      const showCustom = targetMode.value === "custom";
+      customSizeRow.hidden = !showCustom;
+      if (customWidth) {
+        customWidth.required = showCustom;
+      }
+      if (customHeight) {
+        customHeight.required = showCustom;
+      }
+    };
+
+    if (targetMode) {
+      targetMode.addEventListener("change", syncTargetMode);
+      syncTargetMode();
+    }
+
+    if (!input || !widthInput || !heightInput) {
+      return;
+    }
+
+    const setImageDimensionsFromFile = (file) => {
+      if (!file || !file.type.startsWith("image/")) {
+        widthInput.value = "";
+        heightInput.value = "";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          widthInput.value = Number.isFinite(img.width) ? String(img.width) : "";
+          heightInput.value = Number.isFinite(img.height) ? String(img.height) : "";
+        };
+        img.onerror = () => {
+          widthInput.value = "";
+          heightInput.value = "";
+        };
+        img.src = reader.result;
+      };
+      reader.onerror = () => {
+        widthInput.value = "";
+        heightInput.value = "";
+      };
+      reader.readAsDataURL(file);
+    };
+
+    const setSelectedFile = (file) => {
+      if (!file) {
+        return;
+      }
+      if (fileNameNode) {
+        fileNameNode.textContent = file.name;
+      }
+      if (dropzone) {
+        dropzone.classList.add("has-file");
+      }
+      setImageDimensionsFromFile(file);
+    };
+
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      if (!file) {
+        if (fileNameNode) {
+          fileNameNode.textContent = "No file selected";
+        }
+        if (dropzone) {
+          dropzone.classList.remove("has-file");
+        }
+        widthInput.value = "";
+        heightInput.value = "";
+        return;
+      }
+      setSelectedFile(file);
+    });
+
+    if (!dropzone) {
+      return;
+    }
+
+    const preventDefaults = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    ["dragenter", "dragover", "dragleave", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, preventDefaults);
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, () => dropzone.classList.add("is-dragover"));
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, () => dropzone.classList.remove("is-dragover"));
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+      const files = event.dataTransfer?.files;
+      if (!files || !files.length) {
+        return;
+      }
+      input.files = files;
+      setSelectedFile(files[0]);
+    });
+
+    dropzone.addEventListener("click", () => input.click());
+    dropzone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        input.click();
+      }
+    });
+  })();
+</script>
+<%- include("../partials/foot") %>

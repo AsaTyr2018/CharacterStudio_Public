@@ -1,0 +1,64 @@
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="page-intro compact-intro">
+    <p class="eyebrow">Account</p>
+    <h1>My Prompt Defaults</h1>
+    <p class="lede">Set personal cleanup and system prompts. Leave a field empty to inherit the global admin default.</p>
+  </section>
+
+  <% if (saved) { %>
+    <div class="notice success">Personal prompt defaults saved.</div>
+  <% } %>
+
+  <section class="two-column align-start">
+    <article class="form-panel">
+      <h2>Personal Overrides</h2>
+      <form action="/account/config" method="post" class="stack-form">
+        <label>
+          <span>Cleanup Prompt <span class="info-tip" data-tooltip="Personal override for your cleanup default. Leave empty to inherit the global admin setting.">?</span></span>
+          <textarea
+            name="cleanupPrompt"
+            rows="4"
+            placeholder="<%= promptSettings.global.cleanupPrompt %>"
+          ><%= promptSettings.user.cleanupPrompt || '' %></textarea>
+        </label>
+
+        <label>
+          <span>System Prompt <span class="info-tip" data-tooltip="Personal override for your default system prompt. Leave empty to inherit the global admin setting.">?</span></span>
+          <textarea
+            name="systemPrompt"
+            rows="3"
+            placeholder="<%= promptSettings.global.systemPrompt %>"
+          ><%= promptSettings.user.systemPrompt || '' %></textarea>
+        </label>
+
+        <button class="button button-large" type="submit">Save Personal Defaults</button>
+      </form>
+    </article>
+
+    <article class="panel-card">
+      <h2>Effective Behavior</h2>
+      <div class="metadata-grid">
+        <div class="metadata-item">
+          <p class="metadata-key">Global Cleanup</p>
+          <p class="metadata-value"><%= promptSettings.global.cleanupPrompt %></p>
+        </div>
+        <div class="metadata-item">
+          <p class="metadata-key">Global System Prompt</p>
+          <p class="metadata-value"><%= promptSettings.global.systemPrompt %></p>
+        </div>
+        <div class="metadata-item">
+          <p class="metadata-key">Effective Cleanup</p>
+          <p class="metadata-value"><%= promptSettings.effective.cleanupPrompt %></p>
+        </div>
+        <div class="metadata-item">
+          <p class="metadata-key">Effective System Prompt</p>
+          <p class="metadata-value"><%= promptSettings.effective.systemPrompt %></p>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:1rem;">These values are frozen into newly created jobs. Existing jobs keep the prompts they were created with.</p>
+    </article>
+  </section>
+</main>
+<%- include("../partials/foot") %>

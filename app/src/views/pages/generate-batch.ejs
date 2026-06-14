@@ -1,0 +1,58 @@
+<%
+  const maintenanceModeActive = Boolean(backendMaintenanceActive);
+  const maintenanceTitle = "Maintenance Mode active";
+%>
+<%- include("../partials/head") %>
+<%- include("../partials/nav") %>
+<main class="page-shell">
+  <section class="form-panel compact-form-panel">
+    <form action="/generate/batch" method="post" class="stack-form modern-form">
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>Prompt List <span class="info-tip" data-tooltip="Choose the reusable prompt list that will drive the generation batch. Global lists are shared. Personal lists remain private.">?</span></span>
+          <select name="promptListId" required>
+            <% promptLists.forEach((list) => { %>
+              <option value="<%= list.id %>"><%= list.displayName || list.name %><%= list.isGlobal ? ' [global]' : '' %> (<%= list.prompts.length %> prompts)</option>
+            <% }) %>
+          </select>
+        </label>
+
+        <label>
+          <span>Aspect Ratio <span class="info-tip" data-tooltip="Select the target output ratio for all prompts in this batch.">?</span></span>
+          <select name="aspectRatio" required>
+            <% aspectRatioChoices.forEach((item) => { %>
+              <option value="<%= item %>"><%= item %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-grid form-grid-two">
+        <label>
+          <span>LoRA <span class="info-tip" data-tooltip="Optional LoRA selection for this batch job. Only ready LoRAs are shown.">?</span></span>
+          <select name="loraId">
+            <option value="">No LoRA</option>
+            <% (loras || []).forEach((lora) => { %>
+              <option value="<%= lora.id %>"><%= lora.displayName || lora.name %><%= lora.isPublic ? ' [public]' : ' [private]' %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+
+      <label>
+        <span>Custom Tag <span class="info-tip" data-tooltip="Optional steering prefix for prompt amplification. Use it when you want to push the model harder toward a specific niche or style.">?</span></span>
+        <input type="text" name="customTag" placeholder="Optional prefix before every prompt" />
+      </label>
+      <div class="form-submit-row">
+        <% if (maintenanceModeActive) { %>
+          <span title="<%= maintenanceTitle %>">
+            <button class="button button-large" type="submit" disabled>Start Batch Generate Job</button>
+          </span>
+        <% } else { %>
+          <button class="button button-large" type="submit">Start Batch Generate Job</button>
+        <% } %>
+      </div>
+    </form>
+  </section>
+</main>
+<%- include("../partials/foot") %>

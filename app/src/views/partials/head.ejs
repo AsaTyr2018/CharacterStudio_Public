@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= pageTitle %> | <%= appName %></title>
+    <link rel="stylesheet" href="/css/app.css" />
+    <% if (isMobileSite) { %>
+      <link rel="stylesheet" href="/css/mobile.css" />
+      <script>
+        window.__SITE_BASE__ = <%- JSON.stringify(siteBase || "") %>;
+      </script>
+      <script defer src="/js/mobile-site.js"></script>
+    <% } %>
+  </head>
+  <body
+    class="<%= isMobileSite ? 'mobile-site' : '' %>"
+    data-site-base="<%= siteBase || '' %>"
+    data-current-user-id="<%= currentUser?.id || '' %>"
+    data-current-username="<%= currentUser?.username || '' %>"
+  >
