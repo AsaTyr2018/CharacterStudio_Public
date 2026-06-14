@@ -30,6 +30,7 @@ Character Studio does not ship model weights. This directory provides a repeatab
    {
      "source": {
        "type": "huggingface",
+       "url": "https://huggingface.co/owner/repo-name/resolve/main/path/in/repo/model.safetensors",
        "repo": "owner/repo-name",
        "filename": "path/in/repo/model.safetensors",
        "revision": "main",
@@ -37,6 +38,8 @@ Character Studio does not ship model weights. This directory provides a repeatab
      }
    }
    ```
+
+   `url` is optional when `repo` and `filename` are present. It is included in the default Qwen entries so the Character Studio baseline source is explicit.
 
 3. Run the bootstrap on each ComfyUI host:
 

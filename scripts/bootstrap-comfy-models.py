@@ -108,8 +108,9 @@ def source_info(model: Dict[str, Any]) -> Tuple[str, Optional[str], Dict[str, st
     source_type = str(source.get("type") or "").strip().lower()
     headers: Dict[str, str] = {}
 
-    if source.get("url") or model.get("url"):
-        return "url", str(source.get("url") or model.get("url")), headers
+    explicit_url = source.get("url") or model.get("url")
+    if explicit_url:
+        return "huggingface" if source_type == "huggingface" else "url", str(explicit_url), headers
 
     repo = source.get("repo") or model.get("repo")
     filename = source.get("filename") or model.get("filename")

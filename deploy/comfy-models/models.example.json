@@ -6,218 +6,357 @@
     {
       "id": "qwen-rapid-aio-nsfw-v23",
       "name": "Qwen Rapid AIO NSFW v23",
-      "workloads": ["i2i", "t2i", "canvas"],
+      "workloads": [
+        "i2i",
+        "t2i",
+        "canvas"
+      ],
       "required": true,
       "target": "models/checkpoints/Qwen-Rapid-AIO-NSFW-v23.safetensors",
-      "source": { "type": "manual", "note": "Primary Character Studio image model. Fill a licensed URL or Hugging Face source." }
+      "source": {
+        "type": "huggingface",
+        "repo": "Phr00t/Qwen-Image-Edit-Rapid-AIO",
+        "filename": "v23/Qwen-Rapid-AIO-NSFW-v23.safetensors",
+        "revision": "main",
+        "sha256": "fdb919fc81bea63f13759967fc92c9118142e5c70d4e6795199233a35eefa233",
+        "url": "https://huggingface.co/Phr00t/Qwen-Image-Edit-Rapid-AIO/resolve/main/v23/Qwen-Rapid-AIO-NSFW-v23.safetensors"
+      }
     },
     {
       "id": "qwen-rapid-aio-sfw-v23",
       "name": "Qwen Rapid AIO SFW v23",
-      "workloads": ["i2i", "t2i", "canvas"],
+      "workloads": [
+        "i2i",
+        "t2i",
+        "canvas"
+      ],
       "required": false,
       "target": "models/checkpoints/Qwen-Rapid-AIO-SFW-v23.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "huggingface",
+        "repo": "Phr00t/Qwen-Image-Edit-Rapid-AIO",
+        "filename": "v23/Qwen-Rapid-AIO-SFW-v23.safetensors",
+        "revision": "main",
+        "sha256": "060c54a0deda2b802fcc850da48c5406a2a31313b5b5881eea3ceb68f7e18ba0",
+        "url": "https://huggingface.co/Phr00t/Qwen-Image-Edit-Rapid-AIO/resolve/main/v23/Qwen-Rapid-AIO-SFW-v23.safetensors"
+      }
     },
     {
       "id": "qwen-rapid-aio-sfw-v19",
       "name": "Qwen Rapid AIO SFW v19",
-      "workloads": ["i2i", "t2i", "canvas"],
+      "workloads": [
+        "i2i",
+        "t2i",
+        "canvas"
+      ],
       "required": false,
       "target": "models/checkpoints/Qwen-Rapid-AIO-SFW-v19.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "huggingface",
+        "repo": "Phr00t/Qwen-Image-Edit-Rapid-AIO",
+        "filename": "v19/Qwen-Rapid-AIO-SFW-v19.safetensors",
+        "revision": "main",
+        "sha256": "7113d4b1c0210539d3bc1582a1d48eb0450a851abe7444666ccd97e04e6a4f12",
+        "url": "https://huggingface.co/Phr00t/Qwen-Image-Edit-Rapid-AIO/resolve/main/v19/Qwen-Rapid-AIO-SFW-v19.safetensors"
+      }
     },
     {
       "id": "qwen-rapid-aio-nsfw-v19",
       "name": "Qwen Rapid AIO NSFW v19",
-      "workloads": ["i2i", "t2i", "canvas"],
+      "workloads": [
+        "i2i",
+        "t2i",
+        "canvas"
+      ],
       "required": false,
       "target": "models/checkpoints/Qwen-Rapid-AIO-NSFW-v19.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "huggingface",
+        "repo": "Phr00t/Qwen-Image-Edit-Rapid-AIO",
+        "filename": "v19/Qwen-Rapid-AIO-NSFW-v19.safetensors",
+        "revision": "main",
+        "sha256": "ba71575515709c9912560d1176b2386eaa49294fedc6ce57b9734aa57e91e5ac",
+        "url": "https://huggingface.co/Phr00t/Qwen-Image-Edit-Rapid-AIO/resolve/main/v19/Qwen-Rapid-AIO-NSFW-v19.safetensors"
+      }
     },
     {
       "id": "pony-diffusion-v6-xl",
       "name": "Pony Diffusion V6 XL",
-      "workloads": ["t2i"],
+      "workloads": [
+        "t2i"
+      ],
       "required": false,
       "target": "models/checkpoints/ponyDiffusionV6XL.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "pony-diffusion-v6-xl-vae",
       "name": "Pony Diffusion V6 XL VAE",
-      "workloads": ["t2i"],
+      "workloads": [
+        "t2i"
+      ],
       "required": false,
       "target": "models/vae/ponyDiffusionV6XL_vae.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "blendermix-v20",
       "name": "Blendermix v20",
-      "workloads": ["t2i"],
+      "workloads": [
+        "t2i"
+      ],
       "required": false,
       "target": "models/checkpoints/blendermix_v20.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-gguf-unet",
       "name": "LTX 2.3 22B Dev GGUF UNet",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/unet/ltx-2.3-22b-dev-Q4_K_M.gguf",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-gguf-text-encoder",
       "name": "Gemma 3 12B GGUF Text Encoder",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/clip/gemma-3-12b-it-qat-UD-Q4_K_XL.gguf",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-gguf-text-projection",
       "name": "LTX 2.3 Embeddings Connector",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/clip/ltx-2.3-22b-dev_embeddings_connectors.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-gguf-video-vae",
       "name": "LTX 2.3 Dev Video VAE",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/vae/ltx-2.3-22b-dev_video_vae.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-gguf-audio-vae",
       "name": "LTX 2.3 Dev Audio VAE",
-      "workloads": ["i2v", "audio"],
+      "workloads": [
+        "i2v",
+        "audio"
+      ],
       "required": false,
       "target": "models/vae/ltx-2.3-22b-dev_audio_vae.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-distilled-lora-384",
       "name": "LTX 2.3 Distilled LoRA 384",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/loras/ltx-2.3-22b-distilled-lora-384-1.1.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-fp8-checkpoint",
       "name": "LTX 2.3 Custom FP8 Checkpoint",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/checkpoints/10Eros_v1-fp8mixed_learned.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-fp8-transformer",
       "name": "LTX 2.3 Distilled Transformer FP8",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/unet/ltx-2.3-22b-distilled_transformer_only_fp8_input_scaled_v3.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-fp8-text-encoder",
       "name": "Gemma 3 12B FP8 Text Encoder",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/clip/gemma_3_12B_it_fp8_e4m3fn.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-fp8-text-projection",
       "name": "LTX 2.3 Text Projection BF16",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/clip/ltx-2.3_text_projection_bf16.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx23-video-vae-bf16",
       "name": "LTX23 Video VAE BF16",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/vae/LTX23_video_vae_bf16.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx23-audio-vae-bf16",
       "name": "LTX23 Audio VAE BF16",
-      "workloads": ["i2v", "audio"],
+      "workloads": [
+        "i2v",
+        "audio"
+      ],
       "required": false,
       "target": "models/vae/LTX23_audio_vae_bf16.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "taeltx23-preview-vae",
       "name": "TAE LTX 2.3 Preview VAE",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/vae/taeltx2_3.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-spatial-upscaler-x2-10",
       "name": "LTX 2.3 Spatial Upscaler x2 1.0",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/upscale_models/ltx-2.3-spatial-upscaler-x2-1.0.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-spatial-upscaler-x2-11",
       "name": "LTX 2.3 Spatial Upscaler x2 1.1",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/upscale_models/ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ltx-dynamic-distilled-lora",
       "name": "LTX 2.3 Dynamic Distilled LoRA",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/loras/ltx-2.3-22b-distilled-lora-dynamic_fro09_avg_rank_105_bf16.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "rife-flownet",
       "name": "RIFE FlowNet",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/rife/flownet.pkl",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "nmkd-siax-upscaler",
       "name": "NMKD Siax CX Upscaler",
-      "workloads": ["i2v"],
+      "workloads": [
+        "i2v"
+      ],
       "required": false,
       "target": "models/upscale_models/nmkdSiaxCX_200k.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "hunyuan3d-dit-v2-fp16",
       "name": "Hunyuan3D DiT v2 FP16",
-      "workloads": ["i23d", "t23d"],
+      "workloads": [
+        "i23d",
+        "t23d"
+      ],
       "required": false,
       "target": "models/checkpoints/hunyuan3d-dit-v2_fp16.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     },
     {
       "id": "ace-step-15-turbo-aio",
       "name": "ACE Step 1.5 Turbo AIO",
-      "workloads": ["audio"],
+      "workloads": [
+        "audio"
+      ],
       "required": false,
       "target": "models/checkpoints/ace_step_1.5_turbo_aio.safetensors",
-      "source": { "type": "manual" }
+      "source": {
+        "type": "manual"
+      }
     }
   ]
 }
